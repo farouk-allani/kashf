@@ -10,17 +10,25 @@
     "pnpm": ">=9"
   },
   "scripts": {
-    "typecheck": "pnpm -r --parallel typecheck",
-    "check": "pnpm typecheck",
-    "prepare": "simple-git-hooks",
-    "check:secrets": "bash scripts/check-secrets.sh"
+    "typecheck": "tsc -p tsconfig.json && pnpm -r --parallel typecheck",
+    "lint": "eslint . && prettier --check .",
+    "format": "prettier --write .",
+    "check": "pnpm typecheck && pnpm lint",
+    "check:secrets": "bash scripts/check-secrets.sh",
+    "prepare": "simple-git-hooks"
   },
   "simple-git-hooks": {
     "pre-commit": "bash scripts/check-secrets.sh"
   },
   "devDependencies": {
+    "@eslint/js": "10.0.1",
     "@types/node": "24.19.4",
+    "eslint": "10.16.0",
+    "eslint-config-prettier": "10.1.9",
+    "globals": "17.15.0",
+    "prettier": "3.10.1",
     "simple-git-hooks": "2.14.0",
-    "typescript": "6.0.3"
+    "typescript": "6.0.3",
+    "typescript-eslint": "8.74.0"
   }
 }

@@ -1,0 +1,9 @@
+# Local-only planning files (never committed during the build) and generated files
+docs/
+.claude/
+CLAUDE.md
+pnpm-lock.yaml
+node_modules/
+dist/
+coverage/
+logs/
