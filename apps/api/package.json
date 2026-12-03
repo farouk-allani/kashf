@@ -3,5 +3,8 @@
   "version": "0.0.0",
   "private": true,
   "description": "x402 seller: paid statements, quotes, attestations, badges and policy.",
-  "type": "module"
+  "type": "module",
+  "scripts": {
+    "typecheck": "tsc"
+  }
 }

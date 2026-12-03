@@ -10,6 +10,8 @@
     "pnpm": ">=9"
   },
   "scripts": {
+    "typecheck": "pnpm -r --parallel typecheck",
+    "check": "pnpm typecheck",
     "prepare": "simple-git-hooks",
     "check:secrets": "bash scripts/check-secrets.sh"
   },
@@ -17,6 +19,8 @@
     "pre-commit": "bash scripts/check-secrets.sh"
   },
   "devDependencies": {
-    "simple-git-hooks": "2.14.0"
+    "@types/node": "24.19.4",
+    "simple-git-hooks": "2.14.0",
+    "typescript": "6.0.3"
   }
 }
