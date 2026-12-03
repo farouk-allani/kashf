@@ -1,4 +1,9 @@
 {
+  // Pure package: no Node or DOM types in src, so process, Buffer, console and fetch do not exist
+  // here. Its tests (when added) get their own test/tsconfig.json with Node types.
   "extends": "../../tsconfig.base.json",
-  "include": ["src", "test"]
+  "compilerOptions": {
+    "types": []
+  },
+  "include": ["src"]
 }

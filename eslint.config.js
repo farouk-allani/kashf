@@ -4,6 +4,78 @@ import prettier from "eslint-config-prettier";
 import globals from "globals";
 import tseslint from "typescript-eslint";
 
+/**
+ * Pure packages: the same facts must give the same statement (and hash) in the API, the CLI and
+ * the browser. No network, files, clock, randomness, environment or logging. Tests are exempt.
+ */
+const PURE_SOURCES = ["packages/books/src/**/*.ts", "packages/policy/src/**/*.ts"];
+
+/** What pure code may import. Anything else (every Node built-in, SDK or HTTP client) is refused. */
+const PURE_IMPORT_ALLOWLIST = [
+  "\\.{1,2}/",
+  "@kashf/core(?:/|$)",
+  "zod(?:/|$)",
+  "@noble/hashes(?:/|$)",
+];
+
+const PURE_MESSAGE =
+  "packages/books and packages/policy are pure: pass facts in, never fetch them.";
+
+const IMPURE_GLOBALS = [
+  "Date",
+  "fetch",
+  "XMLHttpRequest",
+  "WebSocket",
+  "EventSource",
+  "process",
+  "require",
+  "Buffer",
+  "crypto",
+  "performance",
+  "console",
+  "setTimeout",
+  "setInterval",
+  "setImmediate",
+  "globalThis",
+  "global",
+  "window",
+  "self",
+  "document",
+  "navigator",
+  "localStorage",
+  "sessionStorage",
+  "indexedDB",
+];
+
+/** @type {import("eslint").Linter.RulesRecord} */
+const pureRules = {
+  "no-restricted-imports": [
+    "error",
+    {
+      patterns: [
+        {
+          regex: `^(?!(?:${PURE_IMPORT_ALLOWLIST.join("|")}))`,
+          message: `${PURE_MESSAGE} Allowed imports: relative files, @kashf/core, zod, @noble/hashes.`,
+        },
+      ],
+    },
+  ],
+  "no-restricted-globals": [
+    "error",
+    ...IMPURE_GLOBALS.map((name) => ({ name, message: `${name}: ${PURE_MESSAGE}` })),
+  ],
+  "no-restricted-properties": [
+    "error",
+    { object: "Math", property: "random", message: `Math.random: ${PURE_MESSAGE}` },
+  ],
+  "no-restricted-syntax": [
+    "error",
+    { selector: "ImportExpression", message: `Dynamic import: ${PURE_MESSAGE}` },
+  ],
+  "no-eval": "error",
+  "no-new-func": "error",
+};
+
 export default tseslint.config(
   {
     // Local-only planning files and generated output are never linted.
@@ -31,5 +103,6 @@ export default tseslint.config(
       "@typescript-eslint/switch-exhaustiveness-check": "error",
     },
   },
+  { files: PURE_SOURCES, rules: pureRules },
   prettier,
 );
