@@ -5,6 +5,7 @@
   "description": "Public page: Kashf's own books, check an agent, verify it yourself.",
   "type": "module",
   "scripts": {
-    "typecheck": "tsc"
+    "typecheck": "tsc",
+    "test": "vitest run --passWithNoTests"
   }
 }

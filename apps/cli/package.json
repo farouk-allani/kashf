@@ -5,6 +5,7 @@
   "description": "kashf statement | verify | study | setup.",
   "type": "module",
   "scripts": {
-    "typecheck": "tsc"
+    "typecheck": "tsc",
+    "test": "vitest run --passWithNoTests"
   }
 }
