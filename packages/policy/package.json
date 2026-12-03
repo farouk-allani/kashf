@@ -1,0 +1,10 @@
+{
+  "name": "@kashf/policy",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Pure adaptive policy: Healthy, Lean or Wind-down from balances and daily costs.",
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts"
+  }
+}

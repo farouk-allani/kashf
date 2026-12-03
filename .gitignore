@@ -1,0 +1,18 @@
+# Dependencies and build output
+node_modules/
+dist/
+coverage/
+*.tsbuildinfo
+.vite/
+
+# Secrets: never committed (the template is the only exception)
+.env*
+!.env.example
+
+# Long command logs (quote the key line in PROGRESS instead)
+logs/
+*.log
+
+# OS and editor noise
+.DS_Store
+Thumbs.db

@@ -1,0 +1,7 @@
+{
+  "name": "@kashf/worker",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Kashf's own books: daily and after each sale, posted to its HCS ledger.",
+  "type": "module"
+}

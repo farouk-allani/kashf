@@ -1,0 +1,10 @@
+{
+  "name": "hak-kashf-plugin",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Hedera Agent Kit plugin: get your agent's books from Kashf, paid over x402.",
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts"
+  }
+}

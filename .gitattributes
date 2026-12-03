@@ -1,0 +1,6 @@
+# LF everywhere, so shell hooks and hashed fixtures are byte-identical on every OS
+* text=auto eol=lf
+*.sh text eol=lf
+*.png binary
+*.jpg binary
+*.ico binary

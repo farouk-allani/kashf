@@ -1,0 +1,10 @@
+{
+  "name": "@kashf/books",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Pure statement engine: buildStatement(facts) and statementHash. No I/O, clock or randomness.",
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts"
+  }
+}

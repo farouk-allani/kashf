@@ -1,0 +1,12 @@
+{
+  "name": "kashf",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Kashf keeps an AI agent's books on Hedera and shows which revenue came from someone else.",
+  "type": "module",
+  "packageManager": "pnpm@12.21.0",
+  "engines": {
+    "node": ">=22.23.4 <23 || >=24.22.1",
+    "pnpm": ">=9"
+  }
+}

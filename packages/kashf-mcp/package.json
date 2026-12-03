@@ -1,0 +1,10 @@
+{
+  "name": "kashf-mcp",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Local stdio MCP server that buys a Kashf statement with your own key.",
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts"
+  }
+}

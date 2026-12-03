@@ -1,0 +1,10 @@
+{
+  "name": "@kashf/mirror",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Hedera mirror-node client and the fact gatherers the books engine needs.",
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts"
+  }
+}
