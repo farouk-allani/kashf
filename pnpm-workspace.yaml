@@ -2,4 +2,5 @@ packages:
   - packages/*
   - apps/*
 allowBuilds:
+  protobufjs: false
   simple-git-hooks: false

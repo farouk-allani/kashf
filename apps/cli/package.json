@@ -7,5 +7,8 @@
   "scripts": {
     "typecheck": "tsc",
     "test": "vitest run --passWithNoTests"
+  },
+  "dependencies": {
+    "@hiero-ledger/sdk": "2.90.1"
   }
 }
