@@ -8,5 +8,15 @@
   "engines": {
     "node": ">=22.23.4 <23 || >=24.22.1",
     "pnpm": ">=9"
+  },
+  "scripts": {
+    "prepare": "simple-git-hooks",
+    "check:secrets": "bash scripts/check-secrets.sh"
+  },
+  "simple-git-hooks": {
+    "pre-commit": "bash scripts/check-secrets.sh"
+  },
+  "devDependencies": {
+    "simple-git-hooks": "2.14.0"
   }
 }
