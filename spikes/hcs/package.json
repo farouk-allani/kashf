@@ -8,7 +8,8 @@
     "typecheck": "tsc",
     "attest-size": "node src/attest-size.ts",
     "topics": "node --env-file=../../.env src/setup.ts",
-    "publish-attest": "node --env-file=../../.env src/publish.ts"
+    "publish-attest": "node --env-file=../../.env src/publish.ts",
+    "customer-topic": "node --env-file=../../.env src/customer.ts"
   },
   "dependencies": {
     "@hiero-ledger/sdk": "2.90.1"
