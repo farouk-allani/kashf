@@ -237,6 +237,12 @@ importers:
 
   packages/policy: {}
 
+  spikes/hcs:
+    dependencies:
+      '@hiero-ledger/sdk':
+        specifier: 2.90.1
+        version: 2.90.1
+
   spikes/x402:
     dependencies:
       '@hiero-ledger/sdk':

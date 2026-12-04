@@ -1,0 +1,14 @@
+{
+  "name": "@kashf/spike-hcs",
+  "version": "0.0.0",
+  "private": true,
+  "description": "T1.5 spike: Kashf's HCS topics on Hedera testnet (submit keys, worst-case ATTEST, mirror read-back).",
+  "type": "module",
+  "scripts": {
+    "typecheck": "tsc",
+    "attest-size": "node src/attest-size.ts"
+  },
+  "dependencies": {
+    "@hiero-ledger/sdk": "2.90.1"
+  }
+}
