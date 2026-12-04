@@ -1,8 +1,10 @@
 // Kashf's HTTP API (ARCHITECTURE "API"). createApp wires the routes to their dependencies, so tests
 // run the same app with a stand-in mirror node, facilitator and HCS publisher.
-import express, { type ErrorRequestHandler, type Express } from "express";
+import express, { Router, type ErrorRequestHandler, type Express } from "express";
 import { sendError } from "./http.ts";
+import type { Quoter } from "./quote.ts";
 import { RateLimiter, rateLimit } from "./rate-limit.ts";
+import { quoteRoutes } from "./routes/quote.ts";
 
 export type AppOptions = {
   /** Proxies in front of the API: req.ip is then the client's address (API_TRUST_PROXY). */
@@ -10,6 +12,8 @@ export type AppOptions = {
   /** RATE_LIMIT_PER_IP_PER_HOUR, over every /v1 route. */
   rateLimitPerHour: number;
   now?: () => number;
+  /** Prices and quotes (GET /v1/quote, the 402 of POST /v1/statement). */
+  quoter?: Quoter;
   /** Where unexpected errors are reported (never with a key: none reaches a request). */
   log?: (line: string) => void;
 };
@@ -20,6 +24,10 @@ export function createApp(o: AppOptions): Express {
   app.set("trust proxy", o.trustProxy);
   app.use("/v1", rateLimit(new RateLimiter(o.rateLimitPerHour, o.now)));
   app.use(express.json({ limit: "16kb" }));
+
+  const router = Router();
+  if (o.quoter) quoteRoutes(router, o.quoter);
+  app.use(router);
 
   app.use((_req, res) => {
     sendError(res, 404, "not_found", "No such route. See GET /v1/quote and POST /v1/statement.");
