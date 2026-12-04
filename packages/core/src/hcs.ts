@@ -5,14 +5,33 @@
 import { z } from "zod";
 import { canonicalJSON, utf8Bytes } from "./canonical.ts";
 import { base64ToBytes, bytesToUtf8Strict } from "./codec.ts";
-import { AccountId, AssetKey, ConsensusTimestamp, MirrorTxId, Network, Sha256Hex } from "./ids.ts";
+import {
+  AccountId,
+  AssetKey,
+  ConsensusTimestamp,
+  MirrorTxId,
+  Network,
+  Sha256Hex,
+  compareStrings,
+} from "./ids.ts";
 import { Column, Direction, EntityName, LineKind, METHOD } from "./statement.ts";
-import { Amount, PositiveAmount } from "./units.ts";
+import { Amount, HBAR, PositiveAmount } from "./units.ts";
 
 export const MAX_MESSAGE_BYTES = 1000;
 
 /** ATTEST amount maps hold at most this many assets; the rest is in the hashed statement (ADR-020). */
 export const MAX_ATTEST_ASSETS = 3;
+
+/**
+ * The assets an ATTEST or DAILY amount map shows: HBAR first, then USDC, then the rest by ID; at
+ * most MAX_ATTEST_ASSETS (the rest stays in the hashed statement, ADR-020).
+ */
+export function messageAssets(assets: readonly string[], usdcTokenId: string): string[] {
+  const rank = (a: string) => (a === HBAR ? 0 : a === usdcTokenId ? 1 : 2);
+  return [...new Set(assets)]
+    .sort((a, b) => rank(a) - rank(b) || compareStrings(a, b))
+    .slice(0, MAX_ATTEST_ASSETS);
+}
 
 /** A transaction ID in the SDK and HashScan form: `shard.realm.num@seconds.nanos`. */
 export const SdkTxId = z

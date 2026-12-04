@@ -1,14 +1,7 @@
 // ATTEST for a paid statement (ARCHITECTURE "HCS messages"): the subject, the period, external
 // revenue, related receipts and costs per asset, customer and payer counts, the statement's hash and
 // the settlement that paid for it. Numbers and a hash only: never a judgement (ADR-004).
-import {
-  HBAR,
-  MAX_ATTEST_ASSETS,
-  compareStrings,
-  type Attest,
-  type AssetTotals,
-  type Statement,
-} from "@kashf/core";
+import { messageAssets, type Attest, type AssetTotals, type Statement } from "@kashf/core";
 
 type Field = "external" | "related" | "costs";
 
@@ -17,11 +10,10 @@ type Field = "external" | "related" | "costs";
  * out; at most MAX_ATTEST_ASSETS (the rest stays in the hashed statement, ADR-020).
  */
 function amounts(s: Statement, field: Field, usdcTokenId: string): Record<string, string> {
-  const rank = (a: string) => (a === HBAR ? 0 : a === usdcTokenId ? 1 : 2);
-  const assets = Object.keys(s.totals)
-    .filter((a) => (s.totals[a] as AssetTotals)[field] !== "0")
-    .sort((a, b) => rank(a) - rank(b) || compareStrings(a, b))
-    .slice(0, MAX_ATTEST_ASSETS);
+  const assets = messageAssets(
+    Object.keys(s.totals).filter((a) => (s.totals[a] as AssetTotals)[field] !== "0"),
+    usdcTokenId,
+  );
   return Object.fromEntries(assets.map((a) => [a, (s.totals[a] as AssetTotals)[field]]));
 }
 

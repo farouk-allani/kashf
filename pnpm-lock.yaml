@@ -260,7 +260,20 @@ importers:
 
   apps/web: {}
 
-  apps/worker: {}
+  apps/worker:
+    dependencies:
+      '@kashf/books':
+        specifier: workspace:*
+        version: link:../../packages/books
+      '@kashf/core':
+        specifier: workspace:*
+        version: link:../../packages/core
+      '@kashf/hcs':
+        specifier: workspace:*
+        version: link:../../packages/hcs
+      '@kashf/mirror':
+        specifier: workspace:*
+        version: link:../../packages/mirror
 
   packages/books:
     dependencies:

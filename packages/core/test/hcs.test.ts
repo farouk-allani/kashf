@@ -7,6 +7,7 @@ import {
   encodeMessage,
   type Entry,
   MAX_MESSAGE_BYTES,
+  messageAssets,
   type Policy,
 } from "../src/hcs.ts";
 import { MAX_ENTITY_CHARS } from "../src/statement.ts";
@@ -152,5 +153,19 @@ describe("decoding", () => {
     expect(decodeMessage('{"v":1,"t":"HELLO"}').ok).toBe(false);
     expect(decodeMirrorMessage("@@@").ok).toBe(false);
     expect(decodeMirrorMessage(Buffer.from([0xff, 0xfe]).toString("base64")).ok).toBe(false);
+  });
+});
+
+describe("messageAssets", () => {
+  it("puts HBAR first, then USDC, then the rest by ID, and keeps at most three", () => {
+    expect(messageAssets(["0.0.9002", "0.0.8001", "0.0.9001", "HBAR"], "0.0.8001")).toEqual([
+      "HBAR",
+      "0.0.8001",
+      "0.0.9001",
+    ]);
+    expect(messageAssets(["0.0.9002", "0.0.9001", "0.0.9001"], "0.0.8001")).toEqual([
+      "0.0.9001",
+      "0.0.9002",
+    ]);
   });
 });
