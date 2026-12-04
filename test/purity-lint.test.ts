@@ -61,7 +61,7 @@ const FORBIDDEN: [string, string, string][] = [
 ];
 
 describe("purity lint rule", () => {
-  for (const pkg of ["books", "policy"]) {
+  for (const pkg of ["books", "policy", "core"]) {
     describe(`refuses in packages/${pkg}/src`, () => {
       it.each(FORBIDDEN)("%s", async (_label, code, rule) => {
         expect(await purityViolations(`packages/${pkg}/src/probe.ts`, code)).toContain(rule);
@@ -85,6 +85,11 @@ describe("purity lint rule", () => {
     const code =
       'import { readFileSync } from "node:fs";\nexport const x = [readFileSync, Date.now()];\n';
     expect(await purityViolations("packages/mirror/src/probe.ts", code)).toEqual([]);
+  });
+
+  it("does not apply to @kashf/core's env loader (the config subpath)", async () => {
+    const code = "export const e = process.env.X;\n";
+    expect(await purityViolations("packages/core/src/config.ts", code)).toEqual([]);
   });
 
   it("does not apply to the books tests (fixtures are read from disk)", async () => {

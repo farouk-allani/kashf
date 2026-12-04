@@ -10,5 +10,9 @@
   "scripts": {
     "typecheck": "tsc",
     "test": "vitest run --passWithNoTests"
+  },
+  "dependencies": {
+    "@noble/hashes": "2.2.0",
+    "zod": "4.6.7"
   }
 }

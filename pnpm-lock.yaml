@@ -223,7 +223,14 @@ importers:
 
   packages/books: {}
 
-  packages/core: {}
+  packages/core:
+    dependencies:
+      '@noble/hashes':
+        specifier: 2.2.0
+        version: 2.2.0
+      zod:
+        specifier: 4.6.7
+        version: 4.6.7
 
   packages/ens: {}
 

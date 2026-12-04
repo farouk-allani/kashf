@@ -8,7 +8,15 @@ import tseslint from "typescript-eslint";
  * Pure packages: the same facts must give the same statement (and hash) in the API, the CLI and
  * the browser. No network, files, clock, randomness, environment or logging. Tests are exempt.
  */
-const PURE_SOURCES = ["packages/books/src/**/*.ts", "packages/policy/src/**/*.ts"];
+const PURE_SOURCES = [
+  "packages/books/src/**/*.ts",
+  "packages/policy/src/**/*.ts",
+  // @kashf/core's main entry is imported by books and the browser; only its env loader may do I/O.
+  "packages/core/src/**/*.ts",
+];
+
+/** The one impure file under a pure path: the env loader, on the "@kashf/core/config" subpath. */
+const PURE_EXCEPTIONS = ["packages/core/src/config.ts"];
 
 /** What pure code may import. Anything else (every Node built-in, SDK or HTTP client) is refused. */
 const PURE_IMPORT_ALLOWLIST = [
@@ -19,7 +27,7 @@ const PURE_IMPORT_ALLOWLIST = [
 ];
 
 const PURE_MESSAGE =
-  "packages/books and packages/policy are pure: pass facts in, never fetch them.";
+  "packages/books, packages/policy and @kashf/core's main entry are pure: pass facts in, never fetch them.";
 
 const IMPURE_GLOBALS = [
   "Date",
@@ -103,6 +111,6 @@ export default tseslint.config(
       "@typescript-eslint/switch-exhaustiveness-check": "error",
     },
   },
-  { files: PURE_SOURCES, rules: pureRules },
+  { files: PURE_SOURCES, ignores: PURE_EXCEPTIONS, rules: pureRules },
   prettier,
 );
