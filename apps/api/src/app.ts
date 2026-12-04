@@ -1,0 +1,37 @@
+// Kashf's HTTP API (ARCHITECTURE "API"). createApp wires the routes to their dependencies, so tests
+// run the same app with a stand-in mirror node, facilitator and HCS publisher.
+import express, { type ErrorRequestHandler, type Express } from "express";
+import { sendError } from "./http.ts";
+
+export type AppOptions = {
+  /** Proxies in front of the API: req.ip is then the client's address (API_TRUST_PROXY). */
+  trustProxy: number;
+  /** Where unexpected errors are reported (never with a key: none reaches a request). */
+  log?: (line: string) => void;
+};
+
+export function createApp(o: AppOptions): Express {
+  const app = express();
+  app.disable("x-powered-by");
+  app.set("trust proxy", o.trustProxy);
+  app.use(express.json({ limit: "16kb" }));
+
+  app.use((_req, res) => {
+    sendError(res, 404, "not_found", "No such route. See GET /v1/quote and POST /v1/statement.");
+  });
+
+  const onError: ErrorRequestHandler = (err: unknown, _req, res, next) => {
+    if (res.headersSent) return next(err);
+    const e = err as { type?: string; status?: number; message?: string };
+    if (e.type === "entity.parse.failed") {
+      return sendError(res, 400, "bad_request", "The body is not valid JSON.");
+    }
+    if (e.type === "entity.too.large") {
+      return sendError(res, 413, "bad_request", "The body is too large.");
+    }
+    (o.log ?? console.error)(`unexpected error: ${e.message ?? String(err)}`);
+    sendError(res, 500, "upstream_unavailable", "Something failed on Kashf's side. Try again.");
+  };
+  app.use(onError);
+  return app;
+}
