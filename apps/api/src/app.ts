@@ -1,9 +1,12 @@
 // Kashf's HTTP API (ARCHITECTURE "API"). createApp wires the routes to their dependencies, so tests
 // run the same app with a stand-in mirror node, facilitator and HCS publisher.
+import type { Network } from "@kashf/core";
 import express, { Router, type ErrorRequestHandler, type Express } from "express";
 import { sendError } from "./http.ts";
 import type { Quoter } from "./quote.ts";
 import { RateLimiter, rateLimit } from "./rate-limit.ts";
+import type { AttestationIndex } from "./attestations.ts";
+import { attestationRoutes } from "./routes/attestations.ts";
 import { quoteRoutes } from "./routes/quote.ts";
 import { statementRoutes, type StatementRouteOptions } from "./routes/statement.ts";
 
@@ -17,6 +20,8 @@ export type AppOptions = {
   quoter?: Quoter;
   /** POST /v1/statement (x402); needs the quoter it names. */
   statement?: StatementRouteOptions;
+  /** GET /v1/attestations/:account and the badge. */
+  attestations?: { index: AttestationIndex; network: Network };
   /** Where unexpected errors are reported (never with a key: none reaches a request). */
   log?: (line: string) => void;
 };
@@ -31,6 +36,7 @@ export function createApp(o: AppOptions): Express {
   const router = Router();
   if (o.quoter) quoteRoutes(router, o.quoter);
   if (o.statement) statementRoutes(router, o.statement);
+  if (o.attestations) attestationRoutes(router, o.attestations);
   app.use(router);
 
   app.use((_req, res) => {
