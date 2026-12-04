@@ -80,3 +80,24 @@ export function consensusToIso(ts: string): string {
 export function utcDay(ts: string): string {
   return consensusToIso(ts).slice(0, 10);
 }
+
+/**
+ * A statement never reaches closer to "now" than this: the mirror node lags consensus by a few
+ * seconds, and a transaction it had not ingested yet would make a later rebuild hash differently.
+ */
+export const PERIOD_END_MARGIN_SECONDS = 30;
+
+const DAY_SECONDS = 86_400;
+
+/** The first and last consensus timestamps of a UTC day (YYYY-MM-DD). */
+export function utcDayBounds(day: string): { from: string; to: string } {
+  const from = isoToConsensus(`${day}T00:00:00Z`);
+  const start = Number(from.split(".")[0]);
+  return { from, to: `${start + DAY_SECONDS - 1}.999999999` };
+}
+
+/** The UTC day after `day` (YYYY-MM-DD). */
+export function nextUtcDay(day: string): string {
+  const start = Number(isoToConsensus(`${day}T00:00:00Z`).split(".")[0]);
+  return utcDay(`${start + DAY_SECONDS}.000000000`);
+}

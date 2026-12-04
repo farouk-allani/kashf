@@ -4,6 +4,7 @@
 // price even if a transaction lands in between.
 import {
   HBAR,
+  PERIOD_END_MARGIN_SECONDS,
   compareTimestamps,
   isoToConsensus,
   type Network,
@@ -18,11 +19,7 @@ import {
   type PriceConfig,
 } from "./pricing.ts";
 
-/**
- * A statement never reaches closer to "now" than this: the mirror node lags consensus by a few
- * seconds, and a transaction it had not ingested yet would make a later rebuild hash differently.
- */
-export const PERIOD_END_MARGIN_SECONDS = 30;
+export { PERIOD_END_MARGIN_SECONDS };
 
 const QUOTE_TTL_MS = 10 * 60_000;
 

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { consensusToIso, isoToConsensus, utcDay } from "../src/time.ts";
+import { consensusToIso, isoToConsensus, nextUtcDay, utcDay, utcDayBounds } from "../src/time.ts";
 
 describe("isoToConsensus", () => {
   it("agrees with Date for many instants across years, months and leap days", () => {
@@ -50,5 +50,22 @@ describe("consensusToIso and utcDay", () => {
   it("writes UTC with nanoseconds", () => {
     expect(consensusToIso("1796384177.189869104")).toBe("2026-12-04T11:36:17.189869104Z");
     expect(utcDay("1796384177.189869104")).toBe("2026-12-04");
+  });
+});
+
+describe("UTC day helpers", () => {
+  it("bound a UTC day from its first to its last nanosecond", () => {
+    expect(utcDayBounds("2026-12-04")).toEqual({
+      from: "1796342400.000000000",
+      to: "1796428799.999999999",
+    });
+    expect(utcDay(utcDayBounds("2026-12-04").to)).toBe("2026-12-04");
+  });
+
+  it("step to the next day across months and years", () => {
+    expect(nextUtcDay("2026-12-04")).toBe("2026-12-05");
+    expect(nextUtcDay("2026-11-30")).toBe("2026-12-01");
+    expect(nextUtcDay("2026-12-31")).toBe("2027-01-01");
+    expect(nextUtcDay("2028-02-28")).toBe("2028-02-29");
   });
 });
