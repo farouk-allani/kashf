@@ -93,7 +93,7 @@ describe("GET /v1/attestations/:account", () => {
       createApp({
         trustProxy: 0,
         rateLimitPerHour: 100,
-        attestations: { index, network: "testnet" },
+        attestations: { index, network: "testnet", usdcTokenId: "0.0.8001" },
       }),
     );
     close = s.close;
