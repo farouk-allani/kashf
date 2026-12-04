@@ -6,7 +6,8 @@
   "type": "module",
   "scripts": {
     "typecheck": "tsc",
-    "attest-size": "node src/attest-size.ts"
+    "attest-size": "node src/attest-size.ts",
+    "topics": "node --env-file=../../.env src/setup.ts"
   },
   "dependencies": {
     "@hiero-ledger/sdk": "2.90.1"
