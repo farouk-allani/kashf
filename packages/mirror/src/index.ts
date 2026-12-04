@@ -19,3 +19,10 @@ export {
   type AccountInfo,
 } from "./accounts.ts";
 export { HubCache, isHubAt } from "./hubs.ts";
+export { fundingInto, fundingWindows, type Window } from "./funding.ts";
+export {
+  counterpartiesOf,
+  mergeTransactions,
+  periodTransactions,
+  type Counterparties,
+} from "./transactions.ts";
