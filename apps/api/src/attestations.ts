@@ -1,17 +1,9 @@
-// Reads ATTEST messages back from kashf-attestations through the mirror node (skill hcs-ledger):
-// oldest first, `sequencenumber=gt:N` after the first read (gt:0 is refused by the mirror), every
-// page followed, every message decoded and validated. Only Kashf's own messages count: the payer
-// of the submit must be KASHF. Invalid messages are counted, never fatal.
-import { decodeMirrorMessage, type Attest, type Network } from "@kashf/core";
-import type { MirrorClient } from "@kashf/mirror";
-
-type MirrorMessage = {
-  consensus_timestamp: string;
-  sequence_number: number;
-  payer_account_id: string;
-  message: string;
-};
-type Page = { messages?: MirrorMessage[]; links?: { next?: string | null } };
+// Reads ATTEST messages back from kashf-attestations through the mirror node (skill hcs-ledger),
+// with the shared topic reader of @kashf/mirror: oldest first, every page followed, every message
+// decoded and validated. Only Kashf's own messages count: the payer of the submit must be KASHF.
+// Invalid messages are counted, never fatal.
+import type { Attest, Network } from "@kashf/core";
+import { readTopicMessages, type MirrorClient } from "@kashf/mirror";
 
 export type StoredAttest = { sequence: number; consensusTimestamp: string; message: Attest };
 
@@ -52,25 +44,19 @@ export class AttestationIndex {
   }
 
   async #read(): Promise<void> {
-    const after = this.#lastSeq > 0 ? `sequencenumber=gt:${this.#lastSeq}&` : "";
-    let next: string | null =
-      `/api/v1/topics/${this.#o.topicId}/messages?${after}limit=100&order=asc`;
-    while (next) {
-      const page: Page | null = await this.#o.client.fetchJson<Page>(next);
-      for (const m of page?.messages ?? []) {
-        this.#lastSeq = Math.max(this.#lastSeq, m.sequence_number);
-        const d = decodeMirrorMessage(m.message);
-        if (!d.ok || d.message.t !== "ATTEST" || m.payer_account_id !== this.#o.kashfAccount) {
-          this.invalid++;
-          continue;
-        }
-        this.#all.push({
-          sequence: m.sequence_number,
-          consensusTimestamp: m.consensus_timestamp,
-          message: d.message,
-        });
+    const read = await readTopicMessages(this.#o.client, this.#o.topicId, this.#lastSeq);
+    this.#lastSeq = read.lastSequence;
+    for (const m of read.messages) {
+      const d = m.decoded;
+      if (!d.ok || d.message.t !== "ATTEST" || m.payer !== this.#o.kashfAccount) {
+        this.invalid++;
+        continue;
       }
-      next = page?.links?.next ?? null;
+      this.#all.push({
+        sequence: m.sequence,
+        consensusTimestamp: m.consensusTimestamp,
+        message: d.message,
+      });
     }
     this.#lastRefresh = this.#o.now();
   }

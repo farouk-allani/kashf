@@ -33,3 +33,4 @@ export {
   type GatherResult,
 } from "./gather.ts";
 export { replayFetch } from "./replay.ts";
+export { readTopicMessages, type TopicMessage, type TopicRead } from "./topics.ts";
