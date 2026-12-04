@@ -245,7 +245,11 @@ importers:
 
   packages/kashf-mcp: {}
 
-  packages/mirror: {}
+  packages/mirror:
+    dependencies:
+      '@kashf/core':
+        specifier: workspace:*
+        version: link:../core
 
   packages/note: {}
 
