@@ -1,0 +1,46 @@
+@import "tailwindcss";
+
+/* Kashf's page: ink-black paper, hairline rules, one copper accent. Readable in a 720p video:
+   18px base, figures 32px and up. */
+@theme {
+  --color-ink: #0a0a09;
+  --color-ink-2: #111110;
+  --color-ink-3: #1a1918;
+  --color-paper: #ecebe6;
+  --color-muted: #9b9890;
+  --color-faint: #5f5d58;
+  --color-rule: #2a2927;
+  --color-copper: #d08a4e;
+  --color-copper-dim: #8a5a33;
+
+  /* Column colours: one hue per column, never red or green as a verdict. */
+  --color-col-external: #e7c79b;
+  --color-col-related: #c98d62;
+  --color-col-internal: #77746d;
+  --color-col-owner: #a9b7c2;
+  --color-col-other: #b5ad9d;
+  --color-col-cost: #8f8a80;
+
+  --font-serif: "Instrument Serif", ui-serif, Georgia, serif;
+  --font-sans: "Instrument Sans Variable", ui-sans-serif, system-ui, sans-serif;
+  --font-mono: "JetBrains Mono Variable", ui-monospace, monospace;
+  --font-kufi: "Reem Kufi", "Instrument Serif", serif;
+}
+
+@layer base {
+  html {
+    font-size: 18px;
+    color-scheme: dark;
+  }
+  body {
+    background: var(--color-ink);
+    color: var(--color-paper);
+    font-family: var(--font-sans);
+    -webkit-font-smoothing: antialiased;
+    font-feature-settings: "ss01";
+  }
+  ::selection {
+    background: var(--color-copper);
+    color: var(--color-ink);
+  }
+}

@@ -112,5 +112,7 @@ export default tseslint.config(
     },
   },
   { files: PURE_SOURCES, ignores: PURE_EXCEPTIONS, rules: pureRules },
+  // The page runs in the browser.
+  { files: ["apps/web/src/**/*.{ts,tsx}"], languageOptions: { globals: { ...globals.browser } } },
   prettier,
 );
