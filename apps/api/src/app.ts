@@ -2,10 +2,14 @@
 // run the same app with a stand-in mirror node, facilitator and HCS publisher.
 import express, { type ErrorRequestHandler, type Express } from "express";
 import { sendError } from "./http.ts";
+import { RateLimiter, rateLimit } from "./rate-limit.ts";
 
 export type AppOptions = {
   /** Proxies in front of the API: req.ip is then the client's address (API_TRUST_PROXY). */
   trustProxy: number;
+  /** RATE_LIMIT_PER_IP_PER_HOUR, over every /v1 route. */
+  rateLimitPerHour: number;
+  now?: () => number;
   /** Where unexpected errors are reported (never with a key: none reaches a request). */
   log?: (line: string) => void;
 };
@@ -14,6 +18,7 @@ export function createApp(o: AppOptions): Express {
   const app = express();
   app.disable("x-powered-by");
   app.set("trust proxy", o.trustProxy);
+  app.use("/v1", rateLimit(new RateLimiter(o.rateLimitPerHour, o.now)));
   app.use(express.json({ limit: "16kb" }));
 
   app.use((_req, res) => {

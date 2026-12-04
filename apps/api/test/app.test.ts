@@ -8,7 +8,7 @@ import { serve } from "./serve.ts";
 describe("createApp", () => {
   let s: Awaited<ReturnType<typeof serve>>;
   beforeAll(async () => {
-    s = await serve(createApp({ trustProxy: 0, log: () => {} }));
+    s = await serve(createApp({ trustProxy: 0, rateLimitPerHour: 100, log: () => {} }));
   });
   afterAll(() => s.close());
 
