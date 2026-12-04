@@ -3,6 +3,7 @@ import { useCallback, useEffect, useState } from "react";
 import { Flutes, Footer, Header, TopBar } from "./components/Shell.tsx";
 import { CheckForm, CheckSection, useAttestations } from "./components/Check.tsx";
 import { BooksCard, OwnBooksSection, useOwnBooks } from "./components/OwnBooks.tsx";
+import { StudySection, VerifySection } from "./components/Study.tsx";
 import { Kicker } from "./components/ui.tsx";
 import { CONFIG, type WebConfig } from "./config.ts";
 import { readPageState, writePageState, type PageState } from "./lib/url.ts";
@@ -63,6 +64,8 @@ function Page({ config }: { config: WebConfig }) {
         </section>
         <OwnBooksSection query={books} net={net} />
         <CheckSection config={config} net={net} account={account} onCheck={setAccount} />
+        <StudySection />
+        <VerifySection net={net} />
       </main>
       <Footer config={config} net={net} />
     </>

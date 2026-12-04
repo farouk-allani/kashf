@@ -173,7 +173,7 @@ function Cell({
 
 export function OwnBooksSection({ query, net }: { query: Query; net: NetworkConfig }) {
   return (
-    <section className="mx-auto max-w-[1240px] px-6 pt-24 sm:px-8">
+    <section className="mx-auto max-w-[1240px] px-6 pt-8 sm:px-8">
       <Schedule
         n={1}
         id="books"
