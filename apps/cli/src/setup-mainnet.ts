@@ -4,6 +4,7 @@
 //   pnpm --filter @kashf/cli setup:mainnet key        generate KASHF's ECDSA key into .env (no tx)
 //   pnpm --filter @kashf/cli setup:mainnet verify     after Farouk's transfer: creator + capital check
 //   pnpm --filter @kashf/cli setup:mainnet associate -- --confirm associate   USDC association (≈$0.05)
+//   pnpm --filter @kashf/cli setup:mainnet topics -- --confirm topics         2 topics (≈$0.01 each)
 // The key goes straight into .env and is never printed; only the public EVM address is shown.
 import {
   AccountId,
@@ -12,6 +13,7 @@ import {
   PrivateKey,
   TokenAssociateTransaction,
   TokenId,
+  TopicCreateTransaction,
   type TransactionId,
 } from "@hiero-ledger/sdk";
 import { type MirrorTx, checkCapital, creditsFrom } from "./capital.ts";
@@ -229,7 +231,75 @@ async function associate(): Promise<void> {
   throw new Error("mirror does not show the key and the USDC association yet: rerun to check");
 }
 
-const steps: Record<string, () => void | Promise<void>> = { key, verify, associate };
+type MirrorTopic = {
+  topic_id: string;
+  memo: string;
+  submit_key: { key: string } | null;
+  admin_key: { key: string } | null;
+  auto_renew_account: string | null;
+};
+
+/**
+ * Step 4: Kashf's two topics (ADR-019): submit key, admin key and auto-renew account = KASHF, so
+ * only Kashf writes, and its submit key can be rotated if the key ever leaks. Paid by KASHF.
+ */
+async function topics(): Promise<void> {
+  const wanted: [envName: string, memo: string][] = [
+    ["MAINNET_ATTEST_TOPIC_ID", "kashf-attestations"],
+    ["MAINNET_LEDGER_TOPIC_ID", "kashf-ledger"],
+  ];
+  for (const [envName, memo] of wanted) {
+    if (optional(envName)) {
+      console.log(`[topics] ${memo}: ${envName} already set: unchanged`);
+      continue;
+    }
+    confirmed("topics");
+    await assertAboveFloor(need("KASHF_MAINNET_ID"), 5);
+    const k = kashfClient();
+    const response = await new TopicCreateTransaction()
+      .setTopicMemo(memo)
+      .setSubmitKey(k.key.publicKey)
+      .setAdminKey(k.key.publicKey)
+      .setAutoRenewAccountId(k.id)
+      .setMaxTransactionFee(new Hbar(5))
+      .execute(k.client);
+    const receipt = await response.getReceipt(k.client);
+    k.client.close();
+    if (receipt.status.toString() !== "SUCCESS" || !receipt.topicId) {
+      throw new Error(`topic ${memo}: ${receipt.status.toString()}`);
+    }
+    // Save before anything else can fail, so a rerun never creates a second topic.
+    saveToEnv(envName, receipt.topicId.toString());
+    console.log(
+      `[topics] ${memo}: created ${receipt.topicId.toString()}, ${envName} saved to .env`,
+    );
+    console.log(`[topics] mirror: ${await readBack(response.transactionId)}`);
+    console.log(
+      `[topics] tx (mainnet): ${hashscan("mainnet", "transaction", response.transactionId.toString())}`,
+    );
+  }
+  const kashf = kashfKey().publicKey.toStringRaw();
+  for (const [envName] of wanted) {
+    const id = need(envName);
+    let t: MirrorTopic | null = null;
+    for (let i = 0; i < 15 && !t; i++) {
+      t = await mirror<MirrorTopic>(`/api/v1/topics/${id}`);
+      if (!t) await sleep(2000);
+    }
+    if (!t) throw new Error(`mirror does not show topic ${id} yet: rerun to check`);
+    const ok =
+      t.submit_key?.key === kashf &&
+      t.admin_key?.key === kashf &&
+      t.auto_renew_account === need("KASHF_MAINNET_ID");
+    console.log(
+      `[topics] mirror ${t.memo}: submit, admin and auto-renew are KASHF: ${ok} · ` +
+        `topic (mainnet): ${hashscan("mainnet", "topic", t.topic_id)}`,
+    );
+    if (!ok) throw new Error(`topic ${t.memo} keys are not KASHF's: stop and tell Farouk`);
+  }
+}
+
+const steps: Record<string, () => void | Promise<void>> = { key, verify, associate, topics };
 const step = process.argv[2] ?? "";
 const run = steps[step];
 if (!run) {
