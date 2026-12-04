@@ -6,12 +6,15 @@
   "type": "module",
   "scripts": {
     "typecheck": "tsc",
-    "test": "vitest run --passWithNoTests"
+    "test": "vitest run --passWithNoTests",
+    "dev": "node --env-file=../../.env src/index.ts",
+    "once": "node --env-file=../../.env src/index.ts --once"
   },
   "dependencies": {
     "@kashf/books": "workspace:*",
     "@kashf/core": "workspace:*",
     "@kashf/hcs": "workspace:*",
-    "@kashf/mirror": "workspace:*"
+    "@kashf/mirror": "workspace:*",
+    "zod": "4.6.7"
   }
 }
