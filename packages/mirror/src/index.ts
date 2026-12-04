@@ -26,3 +26,9 @@ export {
   periodTransactions,
   type Counterparties,
 } from "./transactions.ts";
+export {
+  gatherStatementInput,
+  UnknownAccount,
+  type GatherOptions,
+  type GatherResult,
+} from "./gather.ts";
