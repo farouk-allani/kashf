@@ -32,3 +32,4 @@ export {
   type GatherOptions,
   type GatherResult,
 } from "./gather.ts";
+export { replayFetch } from "./replay.ts";

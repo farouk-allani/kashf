@@ -24,6 +24,8 @@ export type ClientOptions = {
   ttl?: (path: string) => number;
   /** Cache size cap; the oldest entries go first. */
   maxEntries?: number;
+  /** Called with every answer read from the network (200 body, or null for 404): for fixtures. */
+  onRead?: (path: string, body: unknown) => void;
 };
 
 const MINUTE = 60_000;
@@ -97,6 +99,7 @@ export class MirrorClient {
   private readonly maxEntries: number;
   private readonly cache = new Map<string, { body: unknown; expires: number }>();
   private readonly inFlight = new Map<string, Promise<unknown>>();
+  private readonly onRead: ((path: string, body: unknown) => void) | undefined;
   /** Reads answered from the cache or by a read already in flight. */
   hits = 0;
 
@@ -110,6 +113,7 @@ export class MirrorClient {
     this.minGapMs = 1000 / o.maxRps;
     this.ttl = o.ttl ?? cacheTtl;
     this.maxEntries = o.maxEntries ?? 5000;
+    this.onRead = o.onRead;
   }
 
   /** Spaces requests at least 1000/maxRps ms apart, across concurrent callers. */
@@ -140,8 +144,11 @@ export class MirrorClient {
       } catch (err) {
         text = err instanceof Error ? err.message : String(err);
       }
-      if (status === 200) return JSON.parse(text) as T;
-      if (status === 404) return null;
+      if (status === 200 || status === 404) {
+        const body = status === 200 ? (JSON.parse(text) as T) : null;
+        this.onRead?.(path, body);
+        return body;
+      }
       const retryable = status === 0 || status === 429 || status >= 500;
       const wait = this.backoffMs[attempt];
       if (!retryable || wait === undefined) throw new MirrorError(path, status, text);
