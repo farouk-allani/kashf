@@ -5,3 +5,5 @@ export * from "./canonical.ts";
 export * from "./ids.ts";
 export * from "./statement.ts";
 export * from "./hcs.ts";
+export * from "./time.ts";
+export * from "./api.ts";

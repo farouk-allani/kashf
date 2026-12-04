@@ -1,0 +1,105 @@
+// Request and response bodies of Kashf's HTTP API (apps/api), shared with the CLI, the web page and
+// the Agent Kit plugin so every client parses the same shapes.
+import { z } from "zod";
+import { Attest, PolicyState } from "./hcs.ts";
+import { AccountId, ConsensusTimestamp, Network, Sha256Hex, compareTimestamps } from "./ids.ts";
+import { EntityName, Statement } from "./statement.ts";
+import { isoToConsensus } from "./time.ts";
+import { PositiveAmount } from "./units.ts";
+
+/**
+ * A period bound as a customer writes it: an ISO 8601 date-time with a time zone, or a consensus
+ * timestamp. Parsed into a consensus timestamp.
+ */
+export const PeriodBound = z.string().transform((value, ctx) => {
+  if (ConsensusTimestamp.safeParse(value).success) return value;
+  try {
+    return isoToConsensus(value);
+  } catch (err) {
+    ctx.addIssue({ code: "custom", message: (err as Error).message });
+    return z.NEVER;
+  }
+});
+
+const periodOrder = <T extends { from: string; to: string }>(p: T) =>
+  compareTimestamps(p.from, p.to) < 0;
+const PERIOD_MESSAGE = { message: "from must be before to", path: ["to"] };
+
+/** GET /v1/quote?account&from&to&network */
+export const QuoteQuery = z
+  .strictObject({ account: AccountId, from: PeriodBound, to: PeriodBound, network: Network })
+  .refine(periodOrder, PERIOD_MESSAGE);
+export type QuoteQuery = z.infer<typeof QuoteQuery>;
+
+/** One way to pay: an asset ("HBAR" or a token ID) and the amount in smallest units. */
+export const PriceOption = z.strictObject({ asset: z.string().min(1), amount: PositiveAmount });
+
+export const QuoteResponse = z.strictObject({
+  account: AccountId,
+  network: Network,
+  period: z.strictObject({ from: ConsensusTimestamp, to: ConsensusTimestamp }),
+  /** Transactions in the period: the work the price is metered on (ADR-012). */
+  transactions: z.number().int().nonnegative(),
+  /** The price in USD as a decimal string, after the policy's price factor and the cap. */
+  usd: z.string().regex(/^[0-9]+(\.[0-9]+)?$/),
+  pay: z.array(PriceOption).min(1),
+  policy: PolicyState,
+});
+export type QuoteResponse = z.infer<typeof QuoteResponse>;
+
+/** POST /v1/statement (x402). The subject is the payer, or an ENSIP-28 account of `ens` (ADR-005). */
+export const StatementRequest = z
+  .strictObject({
+    from: PeriodBound,
+    to: PeriodBound,
+    network: Network,
+    ens: EntityName.optional(),
+  })
+  .refine(periodOrder, PERIOD_MESSAGE);
+export type StatementRequest = z.infer<typeof StatementRequest>;
+
+export const StatementLinks = z.strictObject({
+  settlement: z.url(),
+  attest: z.url().nullable(),
+  page: z.url(),
+});
+
+export const StatementResponse = z.strictObject({
+  statement: Statement,
+  hash: Sha256Hex,
+  /** Plain-words note; not part of the hash. */
+  note: z.string(),
+  attest: Attest.nullable(),
+  links: StatementLinks,
+});
+export type StatementResponse = z.infer<typeof StatementResponse>;
+
+/** GET /v1/attestations/:account */
+export const AttestationsResponse = z.strictObject({
+  account: AccountId,
+  network: Network,
+  attestations: z.array(
+    z.strictObject({
+      sequence: z.number().int().positive(),
+      consensusTimestamp: ConsensusTimestamp,
+      link: z.url(),
+      message: Attest,
+    }),
+  ),
+});
+export type AttestationsResponse = z.infer<typeof AttestationsResponse>;
+
+export const ErrorCode = z.enum([
+  "bad_request",
+  "payer_not_subject",
+  "entity_too_long",
+  "consent_missing",
+  "rate_limited",
+  "wind_down",
+  "upstream_unavailable",
+]);
+export type ErrorCode = z.infer<typeof ErrorCode>;
+
+/** Every non-2xx JSON reply: a stable code for programs, a sentence for people. */
+export const ErrorBody = z.strictObject({ error: ErrorCode, message: z.string().min(1) });
+export type ErrorBody = z.infer<typeof ErrorBody>;
