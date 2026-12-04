@@ -177,8 +177,8 @@ export async function gatherStatementInput(o: GatherOptions): Promise<GatherResu
     facts.keyHolders[key] = r.accounts;
   });
 
-  // 4. Funding into every account that paid the perimeter, before each payment.
-  await eachLimit([...cps.incoming], concurrency, async ([account, times]) => {
+  // 4. Funding into every payer of a sale, in the window before each of its payments.
+  await eachLimit([...cps.salePayers], concurrency, async ([account, times]) => {
     const r = await attempt(`funding into ${account}`, () =>
       fundingInto(c, {
         account,

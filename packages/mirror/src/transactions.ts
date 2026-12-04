@@ -2,7 +2,7 @@
 // the counterparties the engine will ask about (who needs a lineage walk, who needs a funding scan).
 import type { MirrorTx } from "@kashf/books";
 import { compareTimestamps } from "@kashf/core";
-import { checkAccount, compareIds, isSystemAccount } from "./accounts.ts";
+import { checkAccount, compareIds, isSystemAccount, payerOf } from "./accounts.ts";
 import type { Budget, MirrorClient } from "./client.ts";
 
 const TS = /^\d+\.\d{9}$/;
@@ -68,15 +68,17 @@ export function mergeTransactions(lists: readonly (readonly MirrorTx[])[]): Mirr
 export type Counterparties = {
   /** Every account the perimeter exchanged value with: each gets a lineage walk and its key. */
   all: string[];
-  /** Accounts that sent value to the perimeter → when: each gets a funding scan before those times. */
-  incoming: Map<string, string[]>;
+  /** Payers of sales → when they paid: each gets a funding scan before those times. */
+  salePayers: Map<string, string[]>;
 };
 
 /**
  * Who the perimeter dealt with, from successful transactions only (a failed one books its fee and
- * nothing else). System accounts and facilitator fee payers are never counterparties. A sender is
- * "incoming" when a perimeter account was credited in the same asset in the same transaction: a
- * superset of the engine's incoming lines, so every fact it may need is there.
+ * nothing else). System accounts and facilitator fee payers are never counterparties. A sale payer
+ * is an account debited in a sale (a transaction a facilitator paid, as the engine reads it) in the
+ * asset a perimeter account was credited in. Funding is gathered for sale payers only: a plain
+ * incoming transfer is never revenue (ADR-020), so funding could only move it from `other` to
+ * `related`, while one airdrop bot's busy week would cost a page cap on every statement.
  */
 export function counterpartiesOf(
   txs: readonly MirrorTx[],
@@ -86,9 +88,10 @@ export function counterpartiesOf(
   const inPerimeter = new Set(perimeter);
   const skip = (a: string) => inPerimeter.has(a) || isSystemAccount(a) || facilitators.includes(a);
   const all = new Set<string>();
-  const incoming = new Map<string, Set<string>>();
+  const salePayers = new Map<string, Set<string>>();
   for (const tx of txs) {
     if (tx.result !== "SUCCESS") continue;
+    const sale = facilitators.includes(payerOf(tx.transaction_id));
     const byAsset = new Map<string, { account: string; amount: number }[]>();
     const add = (asset: string, account: string, amount: number | string) => {
       const legs = byAsset.get(asset) ?? [];
@@ -102,18 +105,18 @@ export function counterpartiesOf(
       for (const l of legs) {
         if (skip(l.account)) continue;
         all.add(l.account);
-        if (credited && l.amount < 0) {
-          const times = incoming.get(l.account) ?? new Set<string>();
+        if (sale && credited && l.amount < 0) {
+          const times = salePayers.get(l.account) ?? new Set<string>();
           times.add(tx.consensus_timestamp);
-          incoming.set(l.account, times);
+          salePayers.set(l.account, times);
         }
       }
     }
   }
   return {
     all: [...all].sort(compareIds),
-    incoming: new Map(
-      [...incoming.entries()]
+    salePayers: new Map(
+      [...salePayers.entries()]
         .sort(([a], [b]) => compareIds(a, b))
         .map(([a, times]) => [a, [...times].sort(compareTimestamps)]),
     ),

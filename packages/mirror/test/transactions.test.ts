@@ -117,7 +117,7 @@ describe("mergeTransactions", () => {
 describe("counterpartiesOf", () => {
   const perimeter = [SUBJECT, TREASURY];
 
-  it("finds a sale's payer as incoming, never the facilitator or system accounts", () => {
+  it("finds a sale's payer, never the facilitator or system accounts", () => {
     const sale = row(1796300100, FACILITATOR, {
       transfers: [
         { account: FACILITATOR, amount: -100000 },
@@ -130,10 +130,10 @@ describe("counterpartiesOf", () => {
     });
     const c = counterpartiesOf([sale], perimeter, [FACILITATOR]);
     expect(c.all).toEqual([BUYER]);
-    expect([...c.incoming]).toEqual([[BUYER, ["1796300100.000000001"]]]);
+    expect([...c.salePayers]).toEqual([[BUYER, ["1796300100.000000001"]]]);
   });
 
-  it("lists a payee as a counterparty but not as incoming, and skips internal moves", () => {
+  it("lists a payee as a counterparty but not as a sale payer, and skips internal moves", () => {
     const pay = row(1796300200, SUBJECT, {
       transfers: [
         { account: SUBJECT, amount: -500100000 },
@@ -150,11 +150,11 @@ describe("counterpartiesOf", () => {
     });
     const c = counterpartiesOf([pay, internal], perimeter, []);
     expect(c.all).toEqual([OTHER]);
-    expect(c.incoming.size).toBe(0);
+    expect(c.salePayers.size).toBe(0);
   });
 
-  it("does not make an HBAR fee payer incoming when only a token reached the perimeter", () => {
-    const tx = row(1796300400, OTHER, {
+  it("takes a sale payer from the asset that reached the perimeter, and no plain transfer", () => {
+    const legs = {
       transfers: [
         { account: OTHER, amount: -100000 },
         { account: "0.0.4", amount: 100000 },
@@ -163,35 +163,35 @@ describe("counterpartiesOf", () => {
         { token_id: USDC, account: BUYER, amount: -5 },
         { token_id: USDC, account: SUBJECT, amount: 5 },
       ],
-    });
-    const c = counterpartiesOf([tx], perimeter, []);
-    expect(c.all).toEqual([BUYER, OTHER]);
-    expect([...c.incoming.keys()]).toEqual([BUYER]);
+    };
+    const plain = counterpartiesOf([row(1796300400, OTHER, legs)], perimeter, [FACILITATOR]);
+    expect(plain.all).toEqual([BUYER, OTHER]);
+    expect(plain.salePayers.size).toBe(0);
+    // Paid by a facilitator that also pays the HBAR fee: only the USDC sender is the sale's payer.
+    const sold = counterpartiesOf([row(1796300400, OTHER, legs)], perimeter, [OTHER]);
+    expect([...sold.salePayers.keys()]).toEqual([BUYER]);
   });
 
-  it("ignores failed transactions and gathers every time a sender paid in", () => {
-    const failed = {
-      ...row(1796300500, BUYER, {
-        transfers: [
-          { account: BUYER, amount: -1 },
-          { account: SUBJECT, amount: 1 },
+  it("ignores failed sales and gathers every time a payer paid", () => {
+    const sale = (secs: number, to: string, amount: number | string, result = "SUCCESS") => ({
+      ...row(secs, FACILITATOR, {
+        token_transfers: [
+          {
+            token_id: USDC,
+            account: BUYER,
+            amount: typeof amount === "string" ? `-${amount}` : -amount,
+          },
+          { token_id: USDC, account: to, amount },
         ],
       }),
-      result: "INSUFFICIENT_PAYER_BALANCE",
-    };
-    const t1 = row(1796300600, BUYER, {
-      transfers: [
-        { account: BUYER, amount: "-7" },
-        { account: SUBJECT, amount: "7" },
-      ],
+      result,
     });
-    const t2 = row(1796300700, BUYER, {
-      transfers: [
-        { account: BUYER, amount: -7 },
-        { account: TREASURY, amount: 7 },
-      ],
-    });
-    const c = counterpartiesOf([t2, failed, t1], perimeter, []);
-    expect(c.incoming.get(BUYER)).toEqual(["1796300600.000000001", "1796300700.000000001"]);
+    const txs = [
+      sale(1796300700, TREASURY, 7),
+      sale(1796300500, SUBJECT, 1, "INSUFFICIENT_PAYER_BALANCE"),
+      sale(1796300600, SUBJECT, "7"),
+    ];
+    const c = counterpartiesOf(txs, perimeter, [FACILITATOR]);
+    expect(c.salePayers.get(BUYER)).toEqual(["1796300600.000000001", "1796300700.000000001"]);
   });
 });
