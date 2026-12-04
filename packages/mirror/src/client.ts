@@ -1,6 +1,7 @@
 // The mirror-node client every Kashf fact goes through (API, CLI, worker and the browser): at most
 // `maxRps` requests per second, retries with backoff (1, 2, 4 s) on 429, 5xx and network errors,
-// and `links.next` pagination. Only public reads: nothing private is ever sent. No Node API here,
+// `links.next` pagination, an in-memory cache, one request for concurrent identical reads, and a
+// per-statement request budget. Only public reads: nothing private is ever sent. No Node API here,
 // so the page can bundle it.
 
 /** The part of `fetch` the client uses, so tests and fixture replays can stand in for the network. */
@@ -19,7 +20,51 @@ export type ClientOptions = {
   now?: () => number;
   /** Waits before each retry; the default is 1, 2 and 4 seconds. */
   backoffMs?: readonly number[];
+  /** How long a path's answer is kept, in ms (0: not cached). Default: `cacheTtl`. */
+  ttl?: (path: string) => number;
+  /** Cache size cap; the oldest entries go first. */
+  maxEntries?: number;
 };
+
+const MINUTE = 60_000;
+
+/**
+ * Default cache lifetimes (skill mirror-facts): the transaction at one consensus timestamp never
+ * changes (it names an account's creator), so it is kept for the process; everything else (account
+ * info and keys, key holders, transaction lists) for 10 minutes.
+ */
+export function cacheTtl(path: string): number {
+  if (/^\/api\/v1\/transactions\?timestamp=\d+\.\d+$/.test(path)) return Infinity;
+  return 10 * MINUTE;
+}
+
+/**
+ * A statement's request allowance (MIRROR_REQUEST_BUDGET). Cache hits and shared in-flight reads
+ * are free; each new read costs one. When it is spent, reads throw `BudgetExhausted`, and the
+ * caller lists what it skipped: the statement is then `partial`, never silently short.
+ */
+export class Budget {
+  readonly limit: number;
+  used = 0;
+
+  constructor(limit: number) {
+    this.limit = limit;
+  }
+
+  get exhausted(): boolean {
+    return this.used >= this.limit;
+  }
+}
+
+export class BudgetExhausted extends Error {
+  readonly path: string;
+
+  constructor(path: string, limit: number) {
+    super(`request budget of ${limit} reached before ${path}`);
+    this.name = "BudgetExhausted";
+    this.path = path;
+  }
+}
 
 export type Page<K extends string, T> = { [key in K]?: T[] } & { links?: { next?: string | null } };
 
@@ -48,6 +93,12 @@ export class MirrorClient {
   private readonly backoffMs: readonly number[];
   private readonly minGapMs: number;
   private nextSlot = 0;
+  private readonly ttl: (path: string) => number;
+  private readonly maxEntries: number;
+  private readonly cache = new Map<string, { body: unknown; expires: number }>();
+  private readonly inFlight = new Map<string, Promise<unknown>>();
+  /** Reads answered from the cache or by a read already in flight. */
+  hits = 0;
 
   constructor(o: ClientOptions) {
     if (!(o.maxRps > 0)) throw new Error("maxRps must be positive");
@@ -57,6 +108,8 @@ export class MirrorClient {
     this.now = o.now ?? (() => Date.now());
     this.backoffMs = o.backoffMs ?? [1000, 2000, 4000];
     this.minGapMs = 1000 / o.maxRps;
+    this.ttl = o.ttl ?? cacheTtl;
+    this.maxEntries = o.maxEntries ?? 5000;
   }
 
   /** Spaces requests at least 1000/maxRps ms apart, across concurrent callers. */
@@ -97,9 +150,42 @@ export class MirrorClient {
     }
   }
 
-  /** One GET; later steps add the cache and the request budget here. */
-  get<T>(path: string): Promise<T | null> {
-    return this.fetchJson<T>(path);
+  /**
+   * GET through the cache. Concurrent reads of one path share a request. A new read is charged to
+   * `budget`, if given, and throws `BudgetExhausted` once it is spent. Failures are not cached.
+   */
+  async get<T>(path: string, budget?: Budget): Promise<T | null> {
+    const cached = this.cache.get(path);
+    if (cached && cached.expires > this.now()) {
+      this.hits++;
+      return cached.body as T | null;
+    }
+    if (cached) this.cache.delete(path);
+    const pending = this.inFlight.get(path);
+    if (pending) {
+      this.hits++;
+      return pending as Promise<T | null>;
+    }
+    if (budget) {
+      if (budget.exhausted) throw new BudgetExhausted(path, budget.limit);
+      budget.used++;
+    }
+    const read = this.fetchJson<T>(path);
+    this.inFlight.set(path, read);
+    try {
+      const body = await read;
+      const ttl = this.ttl(path);
+      if (ttl > 0) {
+        if (this.cache.size >= this.maxEntries) {
+          const oldest = this.cache.keys().next();
+          if (!oldest.done) this.cache.delete(oldest.value);
+        }
+        this.cache.set(path, { body, expires: this.now() + ttl });
+      }
+      return body;
+    } finally {
+      this.inFlight.delete(path);
+    }
   }
 
   /**
@@ -110,11 +196,12 @@ export class MirrorClient {
     path: string,
     key: K,
     maxPages: number,
+    budget?: Budget,
   ): Promise<{ items: T[]; complete: boolean; next: string | null }> {
     const items: T[] = [];
     let next: string | null = path;
     for (let pages = 0; next !== null && pages < maxPages; pages++) {
-      const page: Page<K, T> | null = await this.get<Page<K, T>>(next);
+      const page: Page<K, T> | null = await this.get<Page<K, T>>(next, budget);
       items.push(...(page?.[key] ?? []));
       next = page?.links?.next ?? null;
     }
