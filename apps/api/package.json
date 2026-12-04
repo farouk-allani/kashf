@@ -15,6 +15,7 @@
     "@hiero-ledger/sdk": "2.90.1",
     "@kashf/books": "workspace:*",
     "@kashf/core": "workspace:*",
+    "@kashf/hcs": "workspace:*",
     "@kashf/mirror": "workspace:*",
     "@x402/core": "2.32.0",
     "@x402/express": "2.32.0",

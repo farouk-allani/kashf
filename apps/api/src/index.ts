@@ -5,11 +5,12 @@ import { HTTPFacilitatorClient, x402ResourceServer } from "@x402/core/server";
 import { ExactHederaScheme } from "@x402/hedera/exact/server";
 import { hashscanAccount, hashscanTopic } from "@kashf/core";
 import { ConfigError, loadConfigOrExit } from "@kashf/core/config";
+import { DailyCap, sdkSubmitter } from "@kashf/hcs";
 import { HubCache, MirrorClient, cacheTtl } from "@kashf/mirror";
 import { createApp } from "./app.ts";
 import { AttestationIndex } from "./attestations.ts";
 import { loadApiEnv, type ApiEnv } from "./env.ts";
-import { DailyCap, attestPublisher, sdkSubmitter } from "./hcs.ts";
+import { attestPublisher } from "./hcs.ts";
 import { Quoter, type Policy } from "./quote.ts";
 
 const cfg = loadConfigOrExit({ signer: true, service: true });

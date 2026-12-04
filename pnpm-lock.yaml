@@ -220,6 +220,9 @@ importers:
       '@kashf/core':
         specifier: workspace:*
         version: link:../../packages/core
+      '@kashf/hcs':
+        specifier: workspace:*
+        version: link:../../packages/hcs
       '@kashf/mirror':
         specifier: workspace:*
         version: link:../../packages/mirror
@@ -277,6 +280,15 @@ importers:
   packages/ens: {}
 
   packages/hak-kashf-plugin: {}
+
+  packages/hcs:
+    dependencies:
+      '@hiero-ledger/sdk':
+        specifier: 2.90.1
+        version: 2.90.1
+      '@kashf/core':
+        specifier: workspace:*
+        version: link:../core
 
   packages/kashf-mcp: {}
 

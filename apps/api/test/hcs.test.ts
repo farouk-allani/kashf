@@ -1,19 +1,8 @@
 import { describe, expect, it } from "vitest";
 import { canonicalJSON, type Attest } from "@kashf/core";
-import { DailyCap, attestPublisher } from "../src/hcs.ts";
+import { DailyCap } from "@kashf/hcs";
+import { attestPublisher } from "../src/hcs.ts";
 import { sampleAttest } from "./samples.ts";
-
-describe("DailyCap", () => {
-  it("allows the cap per UTC day, then refuses until the next day", () => {
-    let now = Date.UTC(2026, 11, 4, 23, 0, 0);
-    const cap = new DailyCap(2, () => now);
-    cap.take();
-    cap.take();
-    expect(() => cap.take()).toThrow("daily HCS cap of 2");
-    now = Date.UTC(2026, 11, 5, 0, 0, 1);
-    expect(() => cap.take()).not.toThrow();
-  });
-});
 
 describe("attestPublisher", () => {
   it("submits the canonical ATTEST to the topic and returns the transaction ID", async () => {

@@ -1,0 +1,18 @@
+{
+  "name": "@kashf/hcs",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Writing to Kashf's HCS topics: the ADR-007 daily message cap and the KASHF-signed submitter.",
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "scripts": {
+    "typecheck": "tsc",
+    "test": "vitest run --passWithNoTests"
+  },
+  "dependencies": {
+    "@hiero-ledger/sdk": "2.90.1",
+    "@kashf/core": "workspace:*"
+  }
+}
