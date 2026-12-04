@@ -1,6 +1,7 @@
 packages:
   - packages/*
   - apps/*
+  - spikes/*
 allowBuilds:
   protobufjs: false
   simple-git-hooks: false
