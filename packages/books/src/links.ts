@@ -81,3 +81,54 @@ export function lineageLink(a: string, b: string, facts: Facts, hops: number): E
       i === 0 && j === 0 ? "same creator" : `common creator within ${Math.max(i, j) + 1} hops`,
   };
 }
+
+/** Same public key: one holder controls both accounts. Hollow accounts (no key) never match. */
+export function sharedKeyLink(a: string, b: string, facts: Facts): Evidence | null {
+  if (a === b) return null;
+  const ka = facts.keys[a] ?? null;
+  const kb = facts.keys[b] ?? null;
+  const holders = (key: string | null) => (key === null ? [] : (facts.keyHolders[key] ?? []));
+  const same = (ka !== null && ka === kb) || holders(ka).includes(b) || holders(kb).includes(a);
+  return same
+    ? { signal: "sharedKey", path: [a, "same public key as", b], detail: "same public key" }
+    : null;
+}
+
+const NANOS = 1_000_000_000n;
+const DAY_NANOS = 86_400n * NANOS;
+
+function toNanos(ts: string): bigint {
+  const [secs = "0", nanos = "0"] = ts.split(".");
+  return BigInt(secs) * NANOS + BigInt(nanos);
+}
+
+/**
+ * Funded before paying: `account` received value from one of `sources` (the perimeter and its
+ * creators) in the `windowDays` before `at`. The latest such event is the evidence.
+ */
+export function fundingLink(
+  account: string,
+  sources: ReadonlyMap<string, string>,
+  at: string,
+  facts: Facts,
+  windowDays: number,
+): Evidence | null {
+  const end = toNanos(at);
+  const start = end - BigInt(windowDays) * DAY_NANOS;
+  let best: { from: string; ts: bigint } | null = null;
+  for (const e of facts.fundingInto[account] ?? []) {
+    if (e.from === account || !sources.has(e.from)) continue;
+    const t = toNanos(e.ts);
+    if (t < start || t >= end) continue;
+    if (!best || t > best.ts || (t === best.ts && e.from < best.from))
+      best = { from: e.from, ts: t };
+  }
+  if (!best) return null;
+  const days = (end - best.ts) / DAY_NANOS;
+  const when = days === 0n ? "less than a day" : days === 1n ? "1 day" : `${days} days`;
+  return {
+    signal: "funding",
+    path: [best.from, "funded", account],
+    detail: `received value from ${sources.get(best.from) ?? "the perimeter"} ${when} before this line (window ${windowDays} days)`,
+  };
+}
