@@ -1,0 +1,91 @@
+// A small synthetic statement (made-up account IDs) used by the schema tests.
+import { NO_LINK_LIMIT, type Statement } from "../src/statement.ts";
+
+export function sampleStatement(): Statement {
+  return {
+    v: 1,
+    method: "kashf-1",
+    subject: "0.0.5001",
+    network: "testnet",
+    perimeter: [{ account: "0.0.5001", source: "subject" }],
+    period: { from: "1796300000.000000000", to: "1796400000.000000000" },
+    asOf: "1796384177.189869104",
+    params: { hops: 3, hubMin: 25, fundingWindowDays: 7, facilitators: ["0.0.7001"] },
+    lines: [
+      {
+        tx: "0.0.6001-1796310000-000000001",
+        ts: "1796310001.000000001",
+        dir: "in",
+        counterparty: "0.0.6001",
+        asset: "0.0.8001",
+        amount: "100000",
+        kind: "sale",
+        column: "external",
+        evidence: [],
+      },
+      {
+        tx: "0.0.6002-1796320000-000000001",
+        ts: "1796320001.000000001",
+        dir: "in",
+        counterparty: "0.0.6002",
+        asset: "HBAR",
+        amount: "50000000",
+        kind: "sale",
+        column: "related",
+        evidence: [
+          {
+            signal: "lineage",
+            path: ["payer", "created by", "subject"],
+            detail: "the payer was created by the subject",
+          },
+        ],
+      },
+      {
+        tx: "0.0.5001-1796330000-000000001",
+        ts: "1796330001.000000001",
+        dir: "out",
+        counterparty: null,
+        asset: "HBAR",
+        amount: "8000",
+        kind: "fee",
+        column: "cost",
+        evidence: [],
+      },
+      {
+        tx: "0.0.6003-1796340000-000000001",
+        ts: "1796340001.000000001",
+        dir: "in",
+        counterparty: "0.0.6003",
+        asset: "HBAR",
+        amount: "1",
+        kind: "transfer",
+        column: "other",
+        evidence: [],
+      },
+    ],
+    customers: [{ id: "c1", payers: ["0.0.6001"], payments: 1 }],
+    totals: {
+      HBAR: {
+        external: "0",
+        related: "50000000",
+        internal: "0",
+        ownerIn: "0",
+        ownerOut: "0",
+        other: "1",
+        costs: "8000",
+        net: "-8000",
+      },
+      "0.0.8001": {
+        external: "100000",
+        related: "0",
+        internal: "0",
+        ownerIn: "0",
+        ownerOut: "0",
+        other: "0",
+        costs: "0",
+        net: "100000",
+      },
+    },
+    limits: [NO_LINK_LIMIT],
+  };
+}
