@@ -21,10 +21,8 @@
   --color-col-other: #b5ad9d;
   --color-col-cost: #8f8a80;
 
-  --font-serif: "Instrument Serif", ui-serif, Georgia, serif;
   --font-sans: "Instrument Sans Variable", ui-sans-serif, system-ui, sans-serif;
   --font-mono: "JetBrains Mono Variable", ui-monospace, monospace;
-  --font-kufi: "Reem Kufi", "Instrument Serif", serif;
 }
 
 @layer base {
@@ -89,4 +87,50 @@
 .ledger-rules {
   background-image: linear-gradient(90deg, rgb(236 235 230 / 0.05) 1px, transparent 1px);
   background-size: calc(100% / 6) 100%;
+}
+
+/* One family, two cuts: condensed and bold for headlines, condensed and light for figures (tabular,
+   so columns of amounts line up). No serif anywhere. */
+@utility type-display {
+  font-family: var(--font-sans);
+  font-stretch: 76%;
+  font-weight: 640;
+  letter-spacing: -0.022em;
+}
+@utility type-figure {
+  font-family: var(--font-sans);
+  font-stretch: 80%;
+  font-weight: 420;
+  letter-spacing: -0.03em;
+  font-variant-numeric: tabular-nums lining-nums;
+}
+
+/* The highlighter: copper sweeps across, the words turn ink as they are uncovered (kashf: an
+   uncovering). Still for readers who prefer reduced motion. */
+.marker {
+  color: var(--color-ink);
+  background-image: linear-gradient(var(--color-copper), var(--color-copper));
+  background-repeat: no-repeat;
+  background-position: 0 64%;
+  background-size: 100% 80%;
+  padding: 0 0.14em;
+  margin: 0 -0.04em;
+  -webkit-box-decoration-break: clone;
+  box-decoration-break: clone;
+  animation: kashf-marker 1.1s cubic-bezier(0.65, 0, 0.25, 1) 0.35s both;
+}
+@keyframes kashf-marker {
+  from {
+    background-size: 0% 80%;
+    color: var(--color-copper);
+  }
+  to {
+    background-size: 100% 80%;
+    color: var(--color-ink);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .marker {
+    animation: none;
+  }
 }

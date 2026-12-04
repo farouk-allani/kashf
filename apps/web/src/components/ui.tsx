@@ -29,7 +29,7 @@ export function Schedule({
       <div className="flex flex-wrap items-baseline justify-between gap-4">
         <div className="flex items-baseline gap-5">
           <span className="font-mono text-[0.78rem] text-copper">Schedule {n}</span>
-          <h2 className="font-serif text-[2.6rem] leading-none tracking-[-0.01em]">{title}</h2>
+          <h2 className="type-display text-[2.6rem] leading-none">{title}</h2>
         </div>
         {aside}
       </div>

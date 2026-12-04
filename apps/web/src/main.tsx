@@ -1,8 +1,5 @@
-import "@fontsource/instrument-serif/400.css";
-import "@fontsource/instrument-serif/400-italic.css";
-import "@fontsource-variable/instrument-sans/index.css";
+import "@fontsource-variable/instrument-sans/standard.css";
 import "@fontsource-variable/jetbrains-mono/index.css";
-import "@fontsource/reem-kufi/arabic-500.css";
 import "./styles.css";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { StrictMode } from "react";

@@ -5,18 +5,25 @@ import type { ReactNode } from "react";
 import type { NetworkConfig, WebConfig } from "../config.ts";
 import { ExtLink } from "./ui.tsx";
 
+/**
+ * Kashf's mark: a K whose lower leg has come away from the stem and is lit copper. The stem and arm
+ * are the agent's own books; the detached leg is the part that came from someone else.
+ */
+export function Mark({ className = "size-8" }: { className?: string }) {
+  return (
+    <svg viewBox="0 0 32 32" className={className} aria-hidden>
+      <rect x="4" y="5" width="5.5" height="22" fill="currentColor" />
+      <path d="M9.5 12.6 17.1 5h7.2L9.5 19.8z" fill="currentColor" />
+      <path d="M14.6 18h7.2l8.2 9h-7.2z" className="fill-copper" />
+    </svg>
+  );
+}
+
 export function Logo() {
   return (
-    <a href="./" className="group flex items-center gap-3" aria-label="Kashf, home">
-      <span
-        lang="ar"
-        dir="rtl"
-        className="font-kufi text-[1.7rem] leading-none text-copper transition-colors group-hover:text-paper"
-      >
-        كشف
-      </span>
-      <span className="h-6 w-px bg-rule" aria-hidden />
-      <span className="text-[1.05rem] font-semibold tracking-[-0.01em]">Kashf</span>
+    <a href="./" className="group flex items-center gap-2.5" aria-label="Kashf, home">
+      <Mark className="size-8 text-paper transition-transform duration-300 group-hover:-translate-y-px" />
+      <span className="type-display text-[1.45rem] leading-none tracking-[-0.03em]">kashf</span>
     </a>
   );
 }

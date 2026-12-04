@@ -63,7 +63,7 @@ export function StudySection() {
 function Stat({ value, label, note }: { value: React.ReactNode; label: string; note: string }) {
   return (
     <div className="bg-ink px-7 py-8">
-      <p className="font-serif text-[4.2rem] leading-none tracking-[-0.02em]">{value}</p>
+      <p className="type-figure text-[4.2rem] leading-none tracking-[-0.02em]">{value}</p>
       <p className="mt-5 text-[1rem] leading-snug text-paper/90">{label}</p>
       <p className="mt-2 text-[0.8rem] text-faint">{note}</p>
     </div>

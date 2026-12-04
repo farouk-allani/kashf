@@ -330,7 +330,7 @@ function NoStatement({ account, config }: { account: string; config: WebConfig }
   return (
     <div className="max-w-2xl">
       <p className="font-mono text-[0.9rem] text-muted">{account}</p>
-      <p className="mt-4 font-serif text-[2.4rem] leading-tight">
+      <p className="mt-4 type-display text-[2.4rem] leading-tight">
         No Kashf statement for this account.
       </p>
       <p className="mt-3 text-muted">
@@ -364,14 +364,14 @@ function Result({ v, net }: { v: Verification; net: NetworkConfig }) {
           <Kicker>
             {a.subject} · {showDate(a.from)} → {showDate(a.to)}
           </Kicker>
-          <p className="mt-4 font-serif text-[3.4rem] leading-[1] tracking-[-0.015em]">
+          <p className="mt-4 type-display text-[3.4rem] leading-[1.02]">
             {v.equal ? (
               <>
-                Rebuilt here. <em className="text-copper">Same hash.</em>
+                Rebuilt here. <span className="marker">Same hash.</span>
               </>
             ) : (
               <>
-                Rebuilt here. <em className="text-col-related">The hash differs.</em>
+                Rebuilt here. <span className="text-col-related">The hash differs.</span>
               </>
             )}
           </p>
@@ -476,7 +476,7 @@ function Figure({ label, children }: { label: string; children: React.ReactNode 
   return (
     <div className="bg-ink px-6 py-5">
       <dt className="text-[0.8rem] text-muted">{label}</dt>
-      <dd className="mt-2 flex flex-col font-serif text-[2.6rem] leading-[1.05]">{children}</dd>
+      <dd className="mt-2 flex flex-col type-figure text-[2.6rem] leading-[1.05]">{children}</dd>
     </div>
   );
 }

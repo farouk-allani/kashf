@@ -141,7 +141,7 @@ function ColumnTable({
                     amount={v}
                     asset={a}
                     usdcTokenId={usdcTokenId}
-                    className={`font-serif text-[2rem] leading-none ${v === "0" ? "text-faint" : c === "external" ? "text-col-external" : ""}`}
+                    className={`type-figure text-[2rem] leading-none ${v === "0" ? "text-faint" : c === "external" ? "text-col-external" : ""}`}
                   />
                 );
               })}
@@ -160,7 +160,7 @@ function ColumnTable({
                   amount={(statement.totals[a] as AssetTotals).net}
                   asset={a}
                   usdcTokenId={usdcTokenId}
-                  className="font-serif text-[2.4rem] leading-none"
+                  className="type-figure text-[2.4rem] leading-none"
                 />
                 <DoubleRule className="mt-2" />
               </div>
@@ -212,7 +212,7 @@ function ColumnTable({
                         asset={a}
                         usdcTokenId={usdcTokenId}
                         unitClassName="hidden"
-                        className={`font-serif text-[2rem] leading-none ${
+                        className={`type-figure text-[2rem] leading-none ${
                           v === "0" ? "text-faint" : c === "external" ? "text-col-external" : ""
                         } ${c === "internal" ? "line-through decoration-faint decoration-1" : ""}`}
                       />
@@ -239,7 +239,7 @@ function ColumnTable({
                     asset={a}
                     usdcTokenId={usdcTokenId}
                     unitClassName="hidden"
-                    className="font-serif text-[2.4rem] leading-none"
+                    className="type-figure text-[2.4rem] leading-none"
                   />
                   <DoubleRule className="mt-2 ml-auto w-full max-w-[12rem]" />
                 </td>
@@ -347,7 +347,7 @@ function LineRow({
           )}
         </span>
         <span
-          className={`text-right font-serif text-[1.45rem] leading-none ${line.dir === "in" ? "" : "text-muted"}`}
+          className={`text-right type-figure text-[1.45rem] leading-none ${line.dir === "in" ? "" : "text-muted"}`}
           title={a.exact}
         >
           {line.dir === "in" ? "+" : "−"}

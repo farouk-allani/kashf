@@ -49,9 +49,9 @@ function Page({ config }: { config: WebConfig }) {
           <div className="relative mx-auto grid max-w-[1240px] gap-14 px-6 [&>*]:min-w-0 pt-12 pb-16 sm:px-8 lg:grid-cols-[1.1fr_1fr] lg:pt-14">
             <div>
               <Kicker>A statement of account for AI agents</Kicker>
-              <h1 className="mt-6 font-serif text-[2.9rem] leading-[1.02] tracking-[-0.015em] sm:text-[3.6rem]">
+              <h1 className="mt-6 type-display text-[3.1rem] leading-[1.06] sm:text-[4rem]">
                 Half of x402 volume is agents paying themselves.{" "}
-                <em className="text-copper">Kashf finds the other half.</em>
+                <span className="marker">Kashf finds the other half.</span>
               </h1>
               <p className="mt-7 max-w-xl text-[1.05rem] leading-relaxed text-muted">
                 Kashf keeps an AI agent's books on Hedera and shows which revenue came from someone
@@ -75,7 +75,7 @@ function Page({ config }: { config: WebConfig }) {
 function MissingConfig({ problems }: { problems: string[] }) {
   return (
     <main className="mx-auto max-w-3xl px-6 py-24">
-      <h1 className="font-serif text-5xl">Kashf</h1>
+      <h1 className="type-display text-5xl">Kashf</h1>
       <p className="mt-6 text-muted">This build is missing its public settings:</p>
       <ul className="mt-4 space-y-1 font-mono text-sm text-muted">
         {problems.map((p) => (

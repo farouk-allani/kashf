@@ -101,7 +101,7 @@ function CardBody({ books, net }: { books: OwnBooks; net: NetworkConfig }) {
             amount={f.amount}
             asset={f.asset}
             usdcTokenId={usdc}
-            className="font-serif text-[5.2rem] leading-[0.95] tracking-[-0.02em]"
+            className="type-figure text-[5.2rem] leading-[0.95] tracking-[-0.02em]"
           />
         ))}
       </div>
@@ -166,7 +166,7 @@ function Cell({
   return (
     <div className={`border-b border-rule py-4 ${right ? "border-l pl-5" : "pr-5"}`}>
       <dt className="text-[0.78rem] text-muted">{label}</dt>
-      <dd className="mt-1.5 flex flex-col font-serif text-[2rem] leading-[1.05]">{children}</dd>
+      <dd className="mt-1.5 flex flex-col type-figure text-[2rem] leading-[1.05]">{children}</dd>
     </div>
   );
 }
@@ -250,7 +250,7 @@ function Fact({
   return (
     <div className="bg-ink px-6 py-5">
       <p className="font-mono text-[0.7rem] uppercase tracking-[0.14em] text-faint">{label}</p>
-      <p className="mt-2 font-serif text-[2rem] leading-none">{value}</p>
+      <p className="mt-2 type-figure text-[2rem] leading-none">{value}</p>
       <p className="mt-2 text-[0.82rem] text-muted">{children}</p>
     </div>
   );
