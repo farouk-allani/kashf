@@ -1,6 +1,7 @@
 import type { Network } from "@kashf/core";
 import { useCallback, useEffect, useState } from "react";
 import { Flutes, Footer, Header, TopBar } from "./components/Shell.tsx";
+import { CheckForm, CheckSection, useAttestations } from "./components/Check.tsx";
 import { BooksCard, OwnBooksSection, useOwnBooks } from "./components/OwnBooks.tsx";
 import { Kicker } from "./components/ui.tsx";
 import { CONFIG, type WebConfig } from "./config.ts";
@@ -30,8 +31,9 @@ function usePageState(config: WebConfig) {
 }
 
 function Page({ config }: { config: WebConfig }) {
-  const { network, setNetwork } = usePageState(config);
+  const { network, account, setNetwork, setAccount } = usePageState(config);
   const books = useOwnBooks(config, network);
+  const attestations = useAttestations(config, network);
   const net = config.networks[network];
   if (!net) return null;
   const networks = (Object.keys(config.networks) as Network[]).sort();
@@ -54,11 +56,13 @@ function Page({ config }: { config: WebConfig }) {
                 Kashf keeps an AI agent's books on Hedera and shows which revenue came from someone
                 else.
               </p>
+              <CheckForm account={account} onCheck={setAccount} attestations={attestations.data} />
             </div>
             <BooksCard query={books} net={net} />
           </div>
         </section>
         <OwnBooksSection query={books} net={net} />
+        <CheckSection config={config} net={net} account={account} onCheck={setAccount} />
       </main>
       <Footer config={config} net={net} />
     </>
