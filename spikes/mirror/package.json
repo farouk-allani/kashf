@@ -6,6 +6,10 @@
   "type": "module",
   "scripts": {
     "typecheck": "tsc",
-    "facts": "node --env-file=../../.env src/run-facts.ts"
+    "facts": "node --env-file=../../.env src/run-facts.ts",
+    "alias": "node --env-file=../../.env src/alias.ts"
+  },
+  "dependencies": {
+    "@hiero-ledger/sdk": "2.90.1"
   }
 }
