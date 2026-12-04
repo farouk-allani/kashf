@@ -34,16 +34,23 @@ describe("createApp", () => {
 });
 
 describe("loadApiEnv", () => {
-  it("reads the page URL and the proxy count", () => {
-    expect(loadApiEnv({ WEB_PUBLIC_URL: "https://kashf.example/", API_TRUST_PROXY: "1" })).toEqual({
+  it("reads the page URL, the proxy count and the mainnet approval", () => {
+    const env = { WEB_PUBLIC_URL: "https://kashf.example/", API_TRUST_PROXY: "1" };
+    expect(loadApiEnv({ ...env, API_MAINNET_APPROVED: "false" })).toEqual({
       webPublicUrl: "https://kashf.example",
       trustProxy: 1,
+      mainnetApproved: false,
     });
+    expect(loadApiEnv({ ...env, API_MAINNET_APPROVED: "true" }).mainnetApproved).toBe(true);
   });
 
   it("lists every problem by name, never the value", () => {
     try {
-      loadApiEnv({ WEB_PUBLIC_URL: "not a url secret-ish", API_TRUST_PROXY: undefined });
+      loadApiEnv({
+        WEB_PUBLIC_URL: "not a url secret-ish",
+        API_TRUST_PROXY: undefined,
+        API_MAINNET_APPROVED: "yes",
+      });
       expect.unreachable();
     } catch (err) {
       expect(err).toBeInstanceOf(ConfigError);
@@ -51,6 +58,7 @@ describe("loadApiEnv", () => {
       expect(problems).toEqual([
         "WEB_PUBLIC_URL: must be an http(s) URL",
         "API_TRUST_PROXY is missing (see .env.example)",
+        "API_MAINNET_APPROVED: must be true or false",
       ]);
       expect(problems.join(" ")).not.toContain("secret-ish");
     }

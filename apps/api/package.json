@@ -7,7 +7,9 @@
   "scripts": {
     "typecheck": "tsc",
     "test": "vitest run --passWithNoTests",
-    "dev": "node --env-file=../../.env src/index.ts"
+    "dev": "node --env-file=../../.env src/index.ts",
+    "testnet:setup": "node --env-file=../../.env scripts/testnet-setup.ts",
+    "pay:testnet": "node --env-file=../../.env scripts/pay-testnet.ts"
   },
   "dependencies": {
     "@hiero-ledger/sdk": "2.90.1",

@@ -10,9 +10,14 @@ const ApiEnvSchema = z.object({
   WEB_PUBLIC_URL: text.pipe(z.url({ protocol: /^https?$/, error: "must be an http(s) URL" })),
   /** Proxies in front of the API (0 locally, 1 behind a host's load balancer): the per-IP limit. */
   API_TRUST_PROXY: text.regex(/^[0-9]+$/, "must be a whole number").transform(Number),
+  /**
+   * ADR-007: on mainnet the API signs HCS messages with KASHF's key. It starts there only once
+   * Farouk has approved the deploy and its envelope (T2.10) and set this to true.
+   */
+  API_MAINNET_APPROVED: text.pipe(z.enum(["true", "false"], { error: "must be true or false" })),
 });
 
-export type ApiEnv = { webPublicUrl: string; trustProxy: number };
+export type ApiEnv = { webPublicUrl: string; trustProxy: number; mainnetApproved: boolean };
 
 export function loadApiEnv(env: Record<string, string | undefined>): ApiEnv {
   const r = ApiEnvSchema.safeParse(env);
@@ -29,5 +34,6 @@ export function loadApiEnv(env: Record<string, string | undefined>): ApiEnv {
   return {
     webPublicUrl: r.data.WEB_PUBLIC_URL.replace(/\/+$/, ""),
     trustProxy: r.data.API_TRUST_PROXY,
+    mainnetApproved: r.data.API_MAINNET_APPROVED === "true",
   };
 }
