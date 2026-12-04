@@ -117,86 +117,138 @@ function ColumnTable({
     );
   }
   return (
-    <div className="overflow-x-auto">
-      <table className="w-full min-w-[640px] border-collapse">
-        <thead>
-          <tr className="border-b border-rule text-left font-mono text-[0.7rem] uppercase tracking-[0.14em] text-faint">
-            <th className="py-3 font-medium">Column</th>
-            <th className="w-16 py-3 text-right font-medium">Lines</th>
-            {assets.map((a) => (
-              <th key={a} className="py-3 pl-8 text-right font-medium">
-                {showAmount("0", a, usdcTokenId).unit}
-              </th>
-            ))}
-          </tr>
-        </thead>
-        <tbody>
-          {columns.map((c) => (
-            <tr key={c} className="group border-b border-rule/70 align-baseline">
-              <td className="py-4 pr-6">
-                <div className="flex items-baseline gap-3">
-                  <span
-                    className={`inline-block size-2.5 shrink-0 rounded-full ${COLUMN_DOT[c]}`}
-                  />
-                  <div>
-                    <p
-                      className={`text-[1.05rem] ${c === "external" ? "font-semibold text-paper" : "text-paper/90"} ${c === "internal" ? "line-through decoration-faint" : ""}`}
-                    >
-                      {COLUMN_LABEL[c]}
-                    </p>
-                    <p className="mt-0.5 text-[0.8rem] text-faint">{COLUMN_NOTE[c]}</p>
-                  </div>
-                </div>
-              </td>
-              <td className="py-4 text-right font-mono text-[0.85rem] text-muted">
-                {counts.get(c) ?? 0}
-              </td>
+    <>
+      <ul className="md:hidden">
+        {columns.map((c) => (
+          <li key={c} className="border-b border-rule/70 py-4">
+            <div className="flex items-baseline justify-between gap-3">
+              <p
+                className={`flex items-baseline gap-2.5 text-[1rem] ${c === "external" ? "font-semibold" : "text-paper/90"} ${c === "internal" ? "line-through decoration-faint" : ""}`}
+              >
+                <span className={`inline-block size-2.5 shrink-0 rounded-full ${COLUMN_DOT[c]}`} />
+                {COLUMN_LABEL[c]}
+              </p>
+              <span className="font-mono text-[0.75rem] text-faint">
+                {counts.get(c) ?? 0} lines
+              </span>
+            </div>
+            <div className="mt-2 flex flex-wrap gap-x-6 pl-5">
               {assets.map((a) => {
-                const t = statement.totals[a] as AssetTotals;
-                const v = columnAmount(t, c);
+                const v = columnAmount(statement.totals[a] as AssetTotals, c);
                 return (
-                  <td key={a} className="py-4 pl-8 text-right">
-                    <Amount
-                      amount={v}
-                      asset={a}
-                      usdcTokenId={usdcTokenId}
-                      unitClassName="hidden"
-                      className={`font-serif text-[2rem] leading-none ${
-                        v === "0" ? "text-faint" : c === "external" ? "text-col-external" : ""
-                      } ${c === "internal" ? "line-through decoration-faint decoration-1" : ""}`}
-                    />
-                    {c === "owner" && t.ownerOut !== "0" && (
-                      <p className="mt-1 font-mono text-[0.75rem] text-muted">
-                        drawings {showAmount(t.ownerOut, a, usdcTokenId).value}
-                      </p>
-                    )}
-                  </td>
+                  <Amount
+                    key={a}
+                    amount={v}
+                    asset={a}
+                    usdcTokenId={usdcTokenId}
+                    className={`font-serif text-[2rem] leading-none ${v === "0" ? "text-faint" : c === "external" ? "text-col-external" : ""}`}
+                  />
                 );
               })}
-            </tr>
-          ))}
-          <tr className="align-baseline">
-            <td className="pt-5 pr-6">
-              <p className="text-[1.05rem] font-semibold">Net</p>
-              <p className="mt-0.5 text-[0.8rem] text-faint">External revenue − costs</p>
-            </td>
-            <td />
+            </div>
+          </li>
+        ))}
+        <li className="pt-5">
+          <p className="font-semibold">
+            Net{" "}
+            <span className="font-normal text-faint text-[0.8rem]">external revenue − costs</span>
+          </p>
+          <div className="mt-2 flex flex-wrap gap-x-6">
             {assets.map((a) => (
-              <td key={a} className="pt-5 pl-8 text-right">
+              <div key={a}>
                 <Amount
                   amount={(statement.totals[a] as AssetTotals).net}
                   asset={a}
                   usdcTokenId={usdcTokenId}
-                  unitClassName="hidden"
                   className="font-serif text-[2.4rem] leading-none"
                 />
-                <DoubleRule className="mt-2 ml-auto w-full max-w-[12rem]" />
-              </td>
+                <DoubleRule className="mt-2" />
+              </div>
             ))}
-          </tr>
-        </tbody>
-      </table>
-    </div>
+          </div>
+        </li>
+      </ul>
+      <div className="hidden overflow-x-auto md:block">
+        <table className="w-full min-w-[640px] border-collapse">
+          <thead>
+            <tr className="border-b border-rule text-left font-mono text-[0.7rem] uppercase tracking-[0.14em] text-faint">
+              <th className="py-3 font-medium">Column</th>
+              <th className="w-16 py-3 text-right font-medium">Lines</th>
+              {assets.map((a) => (
+                <th key={a} className="py-3 pl-8 text-right font-medium">
+                  {showAmount("0", a, usdcTokenId).unit}
+                </th>
+              ))}
+            </tr>
+          </thead>
+          <tbody>
+            {columns.map((c) => (
+              <tr key={c} className="group border-b border-rule/70 align-baseline">
+                <td className="py-4 pr-6">
+                  <div className="flex items-baseline gap-3">
+                    <span
+                      className={`inline-block size-2.5 shrink-0 rounded-full ${COLUMN_DOT[c]}`}
+                    />
+                    <div>
+                      <p
+                        className={`text-[1.05rem] ${c === "external" ? "font-semibold text-paper" : "text-paper/90"} ${c === "internal" ? "line-through decoration-faint" : ""}`}
+                      >
+                        {COLUMN_LABEL[c]}
+                      </p>
+                      <p className="mt-0.5 text-[0.8rem] text-faint">{COLUMN_NOTE[c]}</p>
+                    </div>
+                  </div>
+                </td>
+                <td className="py-4 text-right font-mono text-[0.85rem] text-muted">
+                  {counts.get(c) ?? 0}
+                </td>
+                {assets.map((a) => {
+                  const t = statement.totals[a] as AssetTotals;
+                  const v = columnAmount(t, c);
+                  return (
+                    <td key={a} className="py-4 pl-8 text-right">
+                      <Amount
+                        amount={v}
+                        asset={a}
+                        usdcTokenId={usdcTokenId}
+                        unitClassName="hidden"
+                        className={`font-serif text-[2rem] leading-none ${
+                          v === "0" ? "text-faint" : c === "external" ? "text-col-external" : ""
+                        } ${c === "internal" ? "line-through decoration-faint decoration-1" : ""}`}
+                      />
+                      {c === "owner" && t.ownerOut !== "0" && (
+                        <p className="mt-1 font-mono text-[0.75rem] text-muted">
+                          drawings {showAmount(t.ownerOut, a, usdcTokenId).value}
+                        </p>
+                      )}
+                    </td>
+                  );
+                })}
+              </tr>
+            ))}
+            <tr className="align-baseline">
+              <td className="pt-5 pr-6">
+                <p className="text-[1.05rem] font-semibold">Net</p>
+                <p className="mt-0.5 text-[0.8rem] text-faint">External revenue − costs</p>
+              </td>
+              <td />
+              {assets.map((a) => (
+                <td key={a} className="pt-5 pl-8 text-right">
+                  <Amount
+                    amount={(statement.totals[a] as AssetTotals).net}
+                    asset={a}
+                    usdcTokenId={usdcTokenId}
+                    unitClassName="hidden"
+                    className="font-serif text-[2.4rem] leading-none"
+                  />
+                  <DoubleRule className="mt-2 ml-auto w-full max-w-[12rem]" />
+                </td>
+              ))}
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </>
   );
 }
 

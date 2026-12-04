@@ -46,7 +46,7 @@ function Page({ config }: { config: WebConfig }) {
       <main>
         <section className="relative">
           <Flutes />
-          <div className="relative mx-auto grid max-w-[1240px] gap-14 px-6 pt-12 pb-16 sm:px-8 lg:grid-cols-[1.1fr_1fr] lg:pt-14">
+          <div className="relative mx-auto grid max-w-[1240px] gap-14 px-6 [&>*]:min-w-0 pt-12 pb-16 sm:px-8 lg:grid-cols-[1.1fr_1fr] lg:pt-14">
             <div>
               <Kicker>A statement of account for AI agents</Kicker>
               <h1 className="mt-6 font-serif text-[2.9rem] leading-[1.02] tracking-[-0.015em] sm:text-[3.6rem]">
