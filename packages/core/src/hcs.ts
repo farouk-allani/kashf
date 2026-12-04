@@ -4,6 +4,7 @@
 // Messages carry numbers, IDs and a hash; never a judgement about anyone (ADR-004).
 import { z } from "zod";
 import { canonicalJSON, utf8Bytes } from "./canonical.ts";
+import { base64ToBytes, bytesToUtf8Strict } from "./codec.ts";
 import { AccountId, AssetKey, ConsensusTimestamp, MirrorTxId, Network, Sha256Hex } from "./ids.ts";
 import { Column, Direction, EntityName, LineKind, METHOD } from "./statement.ts";
 import { Amount, PositiveAmount } from "./units.ts";
@@ -150,14 +151,11 @@ export function decodeMessage(text: string): Decoded {
     : { ok: false, error: result.error.issues.map((i) => i.message).join("; ") };
 }
 
-const utf8Decoder = new TextDecoder("utf-8", { fatal: true });
-
-/** The mirror node returns `message` as base64. Works in Node and browsers (atob). */
+/** The mirror node returns `message` as base64. No platform globals: works in Node and browsers. */
 export function decodeMirrorMessage(base64: string): Decoded {
   let text: string;
   try {
-    const binary = atob(base64);
-    text = utf8Decoder.decode(Uint8Array.from(binary, (c) => c.charCodeAt(0)));
+    text = bytesToUtf8Strict(base64ToBytes(base64));
   } catch {
     return { ok: false, error: "not base64 UTF-8" };
   }

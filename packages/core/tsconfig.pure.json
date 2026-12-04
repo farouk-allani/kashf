@@ -1,0 +1,10 @@
+{
+  // The main entry as books and the browser see it: no Node or DOM types, so TextEncoder, atob,
+  // Buffer and process do not exist. Only the env loader (src/config.ts) may use Node.
+  "extends": "../../tsconfig.base.json",
+  "compilerOptions": {
+    "types": []
+  },
+  "include": ["src"],
+  "exclude": ["src/config.ts"]
+}

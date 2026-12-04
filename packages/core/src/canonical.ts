@@ -4,6 +4,7 @@
 // anything JSON cannot say exactly (undefined in arrays, NaN, floats, bigint, Date) is refused.
 import { sha256 } from "@noble/hashes/sha2.js";
 import { bytesToHex } from "@noble/hashes/utils.js";
+import { utf8ToBytes } from "./codec.ts";
 
 function encode(value: unknown, path: string): string {
   if (value === null) return "null";
@@ -52,11 +53,9 @@ export function canonicalJSON(value: unknown): string {
   return encode(value, "$");
 }
 
-const utf8 = new TextEncoder();
-
 /** sha256 of the UTF-8 bytes of `text`, as 64 lowercase hex characters. Works in Node and browsers. */
 export function sha256Hex(text: string): string {
-  return bytesToHex(sha256(utf8.encode(text)));
+  return bytesToHex(sha256(utf8ToBytes(text)));
 }
 
 /** sha256Hex(canonicalJSON(value)). */
@@ -66,5 +65,5 @@ export function canonicalHash(value: unknown): string {
 
 /** UTF-8 length of a string: HCS limits are in bytes, not characters. */
 export function utf8Bytes(text: string): number {
-  return utf8.encode(text).length;
+  return utf8ToBytes(text).length;
 }

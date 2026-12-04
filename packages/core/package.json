@@ -9,7 +9,7 @@
     "./config": "./src/config.ts"
   },
   "scripts": {
-    "typecheck": "tsc",
+    "typecheck": "tsc && tsc -p tsconfig.pure.json",
     "test": "vitest run --passWithNoTests"
   },
   "dependencies": {
