@@ -1,2 +1,2 @@
 // Pure statement engine: buildStatement(facts) and statementHash. No I/O, clock or randomness.
-export {};
+export type * from "./input.ts";
