@@ -13,11 +13,13 @@ import { sampleStatement } from "./sample.ts";
 describe("StatementRequest", () => {
   it("parses ISO bounds into consensus timestamps", () => {
     const r = StatementRequest.parse({
+      account: "0.0.5001",
       from: "2026-12-04T00:00:00Z",
       to: "2026-12-05T00:00:00Z",
       network: "mainnet",
     });
     expect(r).toEqual({
+      account: "0.0.5001",
       from: "1796342400.000000000",
       to: "1796428800.000000000",
       network: "mainnet",
@@ -26,6 +28,7 @@ describe("StatementRequest", () => {
 
   it("accepts consensus timestamps as they are", () => {
     const r = StatementRequest.parse({
+      account: "0.0.5001",
       from: "1796342400.000000000",
       to: "1796428800.000000001",
       network: "testnet",
@@ -38,20 +41,39 @@ describe("StatementRequest", () => {
   it.each([
     [
       "from after to",
-      { from: "2026-12-05T00:00:00Z", to: "2026-12-04T00:00:00Z", network: "mainnet" },
+      {
+        account: "0.0.5001",
+        from: "2026-12-05T00:00:00Z",
+        to: "2026-12-04T00:00:00Z",
+        network: "mainnet",
+      },
     ],
     [
       "an empty period",
-      { from: "2026-12-04T00:00:00Z", to: "2026-12-04T00:00:00Z", network: "mainnet" },
+      {
+        account: "0.0.5001",
+        from: "2026-12-04T00:00:00Z",
+        to: "2026-12-04T00:00:00Z",
+        network: "mainnet",
+      },
     ],
-    ["a bad date", { from: "yesterday", to: "2026-12-04T00:00:00Z", network: "mainnet" }],
+    [
+      "a bad date",
+      { account: "0.0.5001", from: "yesterday", to: "2026-12-04T00:00:00Z", network: "mainnet" },
+    ],
     [
       "an unknown network",
-      { from: "2026-12-03T00:00:00Z", to: "2026-12-04T00:00:00Z", network: "previewnet" },
+      {
+        account: "0.0.5001",
+        from: "2026-12-03T00:00:00Z",
+        to: "2026-12-04T00:00:00Z",
+        network: "previewnet",
+      },
     ],
     [
       "an ENS name over 128 characters",
       {
+        account: "0.0.5001",
         from: "2026-12-03T00:00:00Z",
         to: "2026-12-04T00:00:00Z",
         network: "mainnet",
@@ -59,8 +81,22 @@ describe("StatementRequest", () => {
       },
     ],
     [
+      "no account",
+      { from: "2026-12-03T00:00:00Z", to: "2026-12-04T00:00:00Z", network: "mainnet" },
+    ],
+    [
+      "an account that is not an entity ID",
+      {
+        account: "my-agent",
+        from: "2026-12-03T00:00:00Z",
+        to: "2026-12-04T00:00:00Z",
+        network: "mainnet",
+      },
+    ],
+    [
       "an unknown field",
       {
+        account: "0.0.5001",
         from: "2026-12-03T00:00:00Z",
         to: "2026-12-04T00:00:00Z",
         network: "mainnet",

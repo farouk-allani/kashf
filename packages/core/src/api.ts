@@ -47,9 +47,15 @@ export const QuoteResponse = z.strictObject({
 });
 export type QuoteResponse = z.infer<typeof QuoteResponse>;
 
-/** POST /v1/statement (x402). The subject is the payer, or an ENSIP-28 account of `ens` (ADR-005). */
+/**
+ * POST /v1/statement (x402). `account` is the account to be booked: the price is metered on its
+ * transactions before payment, and the payment must come from it, or from an ENSIP-28 account of
+ * `ens` (ADR-005). A payment from any other account is refused before settlement, so it costs
+ * nothing.
+ */
 export const StatementRequest = z
   .strictObject({
+    account: AccountId,
     from: PeriodBound,
     to: PeriodBound,
     network: Network,
@@ -91,6 +97,9 @@ export type AttestationsResponse = z.infer<typeof AttestationsResponse>;
 
 export const ErrorCode = z.enum([
   "bad_request",
+  "not_found",
+  "wrong_network",
+  "not_supported",
   "payer_not_subject",
   "entity_too_long",
   "consent_missing",
