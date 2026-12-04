@@ -1,7 +1,8 @@
 // ATTEST for a paid statement (ARCHITECTURE "HCS messages"): the subject, the period, external
 // revenue, related receipts and costs per asset, customer and payer counts, the statement's hash and
 // the settlement that paid for it. Numbers and a hash only: never a judgement (ADR-004).
-import { messageAssets, type Attest, type AssetTotals, type Statement } from "@kashf/core";
+import { messageAssets, type Attest } from "./hcs.ts";
+import type { AssetTotals, Statement } from "./statement.ts";
 
 type Field = "external" | "related" | "costs";
 

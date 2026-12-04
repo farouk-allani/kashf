@@ -8,3 +8,4 @@ export * from "./hcs.ts";
 export * from "./time.ts";
 export * from "./api.ts";
 export * from "./links.ts";
+export * from "./attest.ts";

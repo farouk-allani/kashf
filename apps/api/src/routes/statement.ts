@@ -5,6 +5,7 @@
 import { buildStatement, statementHash } from "@kashf/books";
 import {
   SdkTxId,
+  attestFor,
   StatementRequest,
   StatementResponse,
   hashscanTx,
@@ -17,7 +18,6 @@ import { x402HTTPResourceServer, type x402ResourceServer } from "@x402/core/serv
 import type { HTTPRequestContext } from "@x402/core/server";
 import { HBAR_ASSET_ID } from "@x402/hedera";
 import type { RequestHandler, Router } from "express";
-import { attestFor } from "../attest.ts";
 import { firstIssue, sendError } from "../http.ts";
 import { templateNote } from "../note.ts";
 import { paidRoute, type Refusal } from "../paid.ts";
