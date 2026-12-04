@@ -1,3 +1,4 @@
 // Shared zod schemas, units, canonical JSON + sha256 and HashScan links. This entry is pure and runs
 // in the browser too: no Node APIs here. The env loader lives on the "@kashf/core/config" subpath.
 export * from "./units.ts";
+export * from "./canonical.ts";
