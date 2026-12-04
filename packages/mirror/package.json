@@ -12,6 +12,7 @@
     "test": "vitest run --passWithNoTests"
   },
   "dependencies": {
+    "@kashf/books": "workspace:*",
     "@kashf/core": "workspace:*"
   }
 }

@@ -247,6 +247,9 @@ importers:
 
   packages/mirror:
     dependencies:
+      '@kashf/books':
+        specifier: workspace:*
+        version: link:../books
       '@kashf/core':
         specifier: workspace:*
         version: link:../core
