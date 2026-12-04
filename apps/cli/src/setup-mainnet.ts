@@ -5,9 +5,12 @@
 //   pnpm --filter @kashf/cli setup:mainnet verify     after Farouk's transfer: creator + capital check
 //   pnpm --filter @kashf/cli setup:mainnet associate -- --confirm associate   USDC association (≈$0.05)
 //   pnpm --filter @kashf/cli setup:mainnet topics -- --confirm topics         2 topics (≈$0.01 each)
+//   pnpm --filter @kashf/cli setup:mainnet lock-associations -- --confirm lock-associations
+//                                                    max automatic token associations → 0 (≈$0.0002)
 // The key goes straight into .env and is never printed; only the public EVM address is shown.
 import {
   AccountId,
+  AccountUpdateTransaction,
   Client,
   Hbar,
   PrivateKey,
@@ -26,6 +29,7 @@ type MirrorAccount = {
   evm_address: string | null;
   key: { _type: string; key: string } | null;
   balance: { balance: number; tokens?: { token_id: string; balance: number }[] };
+  max_automatic_token_associations?: number;
 };
 type Page = { transactions?: (MirrorTx & { transaction_id: string })[]; links?: { next?: string } };
 
@@ -298,7 +302,52 @@ async function topics(): Promise<void> {
   }
 }
 
-const steps: Record<string, () => void | Promise<void>> = { key, verify, associate, topics };
+/**
+ * Step 5 (Farouk's yes, Dec 4): KASHF's max automatic token associations -1 (unlimited) → 0, so no
+ * one can airdrop a token into Kashf's books. USDC is associated explicitly and stays. Paid by KASHF.
+ */
+async function lockAssociations(): Promise<void> {
+  const id = need("KASHF_MAINNET_ID");
+  const read = () => mirror<MirrorAccount>(`/api/v1/accounts/${id}?transactions=false`);
+  const before = (await read())?.max_automatic_token_associations;
+  if (before === 0) {
+    console.log("[lock-associations] max automatic token associations already 0: unchanged");
+    return;
+  }
+  console.log(`[lock-associations] max automatic token associations now ${before}; setting 0`);
+  confirmed("lock-associations");
+  const balance = await assertAboveFloor(id, 1);
+  const k = kashfClient();
+  const response = await new AccountUpdateTransaction()
+    .setAccountId(k.id)
+    .setMaxAutomaticTokenAssociations(0)
+    .setMaxTransactionFee(new Hbar(1))
+    .execute(k.client);
+  const receipt = await response.getReceipt(k.client);
+  k.client.close();
+  console.log(`[lock-associations] ${receipt.status.toString()} (balance before ${balance} HBAR)`);
+  console.log(`[lock-associations] mirror: ${await readBack(response.transactionId)}`);
+  console.log(
+    `[lock-associations] tx (mainnet): ${hashscanTx("mainnet", response.transactionId.toString())}`,
+  );
+  for (let i = 0; i < 15; i++) {
+    const after = (await read())?.max_automatic_token_associations;
+    if (after === 0) {
+      console.log("[lock-associations] mirror: max automatic token associations 0");
+      return;
+    }
+    await sleep(2000);
+  }
+  throw new Error("mirror does not show max automatic token associations 0 yet: rerun to check");
+}
+
+const steps: Record<string, () => void | Promise<void>> = {
+  key,
+  verify,
+  associate,
+  topics,
+  "lock-associations": lockAssociations,
+};
 const step = process.argv[2] ?? "";
 const run = steps[step];
 if (!run) {
