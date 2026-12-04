@@ -4,3 +4,4 @@ export * from "./units.ts";
 export * from "./canonical.ts";
 export * from "./ids.ts";
 export * from "./statement.ts";
+export * from "./hcs.ts";
