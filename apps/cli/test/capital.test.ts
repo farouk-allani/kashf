@@ -40,12 +40,25 @@ describe("checkCapital (ADR-007: KASHF is created and funded only by Farouk's wa
     expect(over.problems.join()).toMatch(/USDC above the cap/);
   });
 
-  it("flags money from anyone but the owner (it would not be owner capital)", () => {
+  it("reports third-party dust as unsolicited, not capital (a bot sent 1 tinybar on mainnet)", () => {
+    const dust = { from: "0.0.70003", asset: "HBAR", amount: 1n, at: "4.0" };
+    const r = checkCapital({ ...base, credits: [...base.credits, dust] });
+    expect(r.problems).toEqual([]);
+    expect(r.unsolicited).toEqual([dust]);
+    expect(r.hbarTinybars).toBe(20_000_000_000n);
+  });
+
+  it("stops on third-party HBAR above dust, or any third-party USDC", () => {
     const r = checkCapital({
       ...base,
-      credits: [...base.credits, { from: "0.0.70003", asset: "HBAR", amount: 5n, at: "4.0" }],
+      credits: [
+        ...base.credits,
+        { from: "0.0.70003", asset: "HBAR", amount: 100_001n, at: "4.0" },
+        { from: "0.0.70004", asset: USDC, amount: 1n, at: "4.5" },
+      ],
     });
-    expect(r.problems.join()).toMatch(/not from the owner wallet/);
+    expect(r.problems.join()).toMatch(/more than dust/);
+    expect(r.problems.join()).toMatch(/USDC at 4\.5 is not from the owner wallet/);
   });
 
   it("flags another token, and a missing EVM alias", () => {

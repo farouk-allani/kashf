@@ -14,7 +14,16 @@ export type CapitalFacts = {
   usdcTokenId: string;
 };
 
-export type CapitalCheck = { problems: string[]; hbarTinybars: bigint; usdcUnits: bigint };
+export type CapitalCheck = {
+  problems: string[];
+  /** Unsolicited dust from third parties (spam bots credit new accounts): reported, not capital. */
+  unsolicited: Credit[];
+  hbarTinybars: bigint;
+  usdcUnits: bigint;
+};
+
+/** Third-party HBAR up to this total is dust (0.001 HBAR): shown, never booked as capital. */
+export const DUST_TINYBARS = 100_000n;
 
 export function checkCapital(f: CapitalFacts): CapitalCheck {
   const problems: string[] = [];
@@ -24,9 +33,14 @@ export function checkCapital(f: CapitalFacts): CapitalCheck {
   if (!f.evmAliasMatchesKey) problems.push("EVM alias does not match KASHF's key");
   let hbarTinybars = 0n;
   let usdcUnits = 0n;
+  const unsolicited: Credit[] = [];
   for (const c of f.credits) {
     if (c.from !== f.owner) {
-      problems.push(`${c.amount} of ${c.asset} at ${c.at} is not from the owner wallet`);
+      // Anyone can send to an account; only USDC or more than dust needs a human look.
+      if (c.asset === "HBAR") unsolicited.push(c);
+      else if (c.asset === f.usdcTokenId) {
+        problems.push(`${c.amount} of USDC at ${c.at} is not from the owner wallet`);
+      } else unsolicited.push(c);
       continue;
     }
     if (c.asset === "HBAR") hbarTinybars += c.amount;
@@ -39,7 +53,11 @@ export function checkCapital(f: CapitalFacts): CapitalCheck {
   if (usdcUnits > f.capUsdcUnits) {
     problems.push(`${usdcUnits} units of USDC above the cap of ${f.capUsdcUnits}`);
   }
-  return { problems, hbarTinybars, usdcUnits };
+  const dust = unsolicited.filter((c) => c.asset === "HBAR").reduce((t, c) => t + c.amount, 0n);
+  if (dust > DUST_TINYBARS) {
+    problems.push(`${dust} tinybars of HBAR not from the owner wallet (more than dust)`);
+  }
+  return { problems, unsolicited, hbarTinybars, usdcUnits };
 }
 
 export type MirrorTx = {

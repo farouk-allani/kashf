@@ -104,6 +104,12 @@ async function verify(): Promise<void> {
     );
   }
   console.log(`[verify] account (mainnet): ${hashscan("mainnet", "account", info.account)}`);
+  for (const u of check.unsolicited) {
+    console.log(
+      `[verify] unsolicited: ${u.asset === "HBAR" ? `${Number(u.amount) / 1e8} HBAR` : `${u.amount} of ${u.asset}`} ` +
+        `at ${u.at} from a third party (not owner capital, not revenue; Kashf's books will show it)`,
+    );
+  }
   if (check.problems.length) {
     for (const p of check.problems) console.log(`[verify] PROBLEM: ${p}`);
     throw new Error("KASHF does not match the ADR-007 envelope: stop and tell Farouk");
