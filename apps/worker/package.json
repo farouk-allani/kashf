@@ -8,7 +8,8 @@
     "typecheck": "tsc",
     "test": "vitest run --passWithNoTests",
     "dev": "node --env-file=../../.env src/index.ts",
-    "once": "node --env-file=../../.env src/index.ts --once"
+    "once": "node --env-file=../../.env src/index.ts --once",
+    "check:daily": "node --env-file=../../.env scripts/check-daily.ts"
   },
   "dependencies": {
     "@kashf/books": "workspace:*",
