@@ -5,6 +5,7 @@
   "description": "T1.3 spike: the mirror-node facts Kashf's books need (creator, hub, shared key, funding), measured.",
   "type": "module",
   "scripts": {
-    "typecheck": "tsc"
+    "typecheck": "tsc",
+    "facts": "node --env-file=../../.env src/run-facts.ts"
   }
 }
