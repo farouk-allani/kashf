@@ -18,6 +18,9 @@ export class MirrorError extends Error {
 export class MirrorClient {
   requests = 0;
   retries = 0;
+  /** Wall time spent waiting on the mirror, and the slowest requests (for the report). */
+  waitMs = 0;
+  readonly slowest: { ms: number; path: string }[] = [];
   readonly recorded = new Map<string, unknown>();
   readonly baseUrl: string;
   private readonly record: boolean;
@@ -45,6 +48,7 @@ export class MirrorClient {
       this.requests++;
       let status = 0;
       let text: string;
+      const t0 = Date.now();
       try {
         const res = await fetch(this.baseUrl + path, { headers: { accept: "application/json" } });
         status = res.status;
@@ -52,6 +56,10 @@ export class MirrorClient {
       } catch (err) {
         text = err instanceof Error ? err.message : String(err);
       }
+      const ms = Date.now() - t0;
+      this.waitMs += ms;
+      this.slowest.push({ ms, path });
+      this.slowest.sort((a, b) => b.ms - a.ms).splice(5);
       if (status === 200) {
         const body = JSON.parse(text) as T;
         if (this.record) this.recorded.set(path, body);
