@@ -37,19 +37,3 @@ export function saveToEnv(name: string, value: string, file: URL | string = ENV_
   writeFileSync(file, next, "utf8");
   process.env[name] = value;
 }
-
-export type Network = "mainnet" | "testnet";
-
-export function hashscan(
-  network: Network,
-  kind: "transaction" | "account" | "topic",
-  id: string,
-): string {
-  return `https://hashscan.io/${network}/${kind}/${id}`;
-}
-
-/** Mirror `transaction_id` (`0.0.X-secs-nanos`) → the SDK / HashScan form (`0.0.X@secs.nanos`). */
-export function txIdForHashscan(mirrorTransactionId: string): string {
-  const [payer, secs, nanos] = mirrorTransactionId.split("-");
-  return `${payer}@${secs}.${nanos}`;
-}

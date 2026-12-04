@@ -10,6 +10,7 @@
     "setup:mainnet": "node --env-file=../../.env src/setup-mainnet.ts"
   },
   "dependencies": {
-    "@hiero-ledger/sdk": "2.90.1"
+    "@hiero-ledger/sdk": "2.90.1",
+    "@kashf/core": "workspace:*"
   }
 }

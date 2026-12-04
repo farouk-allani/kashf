@@ -2,7 +2,7 @@ import { mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import { saveToEnv, txIdForHashscan } from "../src/env.ts";
+import { saveToEnv } from "../src/env.ts";
 
 function envFile(text: string): string {
   const file = join(mkdtempSync(join(tmpdir(), "kashf-env-")), ".env");
@@ -35,11 +35,5 @@ describe("saveToEnv", () => {
     const file = envFile("KASHF_MAINNET_KEY=already\n");
     expect(() => saveToEnv("KASHF_MAINNET_KEY", "other", file)).toThrow(/already set/);
     expect(readFileSync(file, "utf8")).toBe("KASHF_MAINNET_KEY=already\n");
-  });
-});
-
-describe("txIdForHashscan", () => {
-  it("turns the mirror form into the HashScan form", () => {
-    expect(txIdForHashscan("0.0.5-1796378290-917189257")).toBe("0.0.5@1796378290.917189257");
   });
 });

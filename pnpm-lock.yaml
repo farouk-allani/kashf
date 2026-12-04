@@ -216,6 +216,9 @@ importers:
       '@hiero-ledger/sdk':
         specifier: 2.90.1
         version: 2.90.1
+      '@kashf/core':
+        specifier: workspace:*
+        version: link:../../packages/core
 
   apps/web: {}
 

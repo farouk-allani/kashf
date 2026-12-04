@@ -17,7 +17,8 @@ import {
   type TransactionId,
 } from "@hiero-ledger/sdk";
 import { type MirrorTx, checkCapital, creditsFrom } from "./capital.ts";
-import { hashscan, need, optional, saveToEnv, txIdForHashscan } from "./env.ts";
+import { hashscanAccount, hashscanTopic, hashscanTx } from "@kashf/core";
+import { need, optional, saveToEnv } from "./env.ts";
 
 type MirrorAccount = {
   account: string;
@@ -161,11 +162,9 @@ async function verify(): Promise<void> {
       `${Number(check.usdcUnits) / 1e6} USDC · balance now ${info.balance.balance / 1e8} HBAR`,
   );
   if (creation) {
-    console.log(
-      `[verify] creation (mainnet): ${hashscan("mainnet", "transaction", txIdForHashscan(creation.transaction_id))}`,
-    );
+    console.log(`[verify] creation (mainnet): ${hashscanTx("mainnet", creation.transaction_id)}`);
   }
-  console.log(`[verify] account (mainnet): ${hashscan("mainnet", "account", info.account)}`);
+  console.log(`[verify] account (mainnet): ${hashscanAccount("mainnet", info.account)}`);
   for (const u of check.unsolicited) {
     console.log(
       `[verify] unsolicited: ${u.asset === "HBAR" ? `${Number(u.amount) / 1e8} HBAR` : `${u.amount} of ${u.asset}`} ` +
@@ -210,7 +209,7 @@ async function associate(): Promise<void> {
     console.log(`[associate] ${receipt.status.toString()} (balance before ${before} HBAR)`);
     console.log(`[associate] mirror: ${await readBack(response.transactionId)}`);
     console.log(
-      `[associate] tx (mainnet): ${hashscan("mainnet", "transaction", response.transactionId.toString())}`,
+      `[associate] tx (mainnet): ${hashscanTx("mainnet", response.transactionId.toString())}`,
     );
   }
   for (let i = 0; i < 15; i++) {
@@ -275,7 +274,7 @@ async function topics(): Promise<void> {
     );
     console.log(`[topics] mirror: ${await readBack(response.transactionId)}`);
     console.log(
-      `[topics] tx (mainnet): ${hashscan("mainnet", "transaction", response.transactionId.toString())}`,
+      `[topics] tx (mainnet): ${hashscanTx("mainnet", response.transactionId.toString())}`,
     );
   }
   const kashf = kashfKey().publicKey.toStringRaw();
@@ -293,7 +292,7 @@ async function topics(): Promise<void> {
       t.auto_renew_account === need("KASHF_MAINNET_ID");
     console.log(
       `[topics] mirror ${t.memo}: submit, admin and auto-renew are KASHF: ${ok} · ` +
-        `topic (mainnet): ${hashscan("mainnet", "topic", t.topic_id)}`,
+        `topic (mainnet): ${hashscanTopic("mainnet", t.topic_id)}`,
     );
     if (!ok) throw new Error(`topic ${t.memo} keys are not KASHF's: stop and tell Farouk`);
   }
