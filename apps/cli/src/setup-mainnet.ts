@@ -3,8 +3,17 @@
 // accident. Idempotent: a step already done changes nothing.
 //   pnpm --filter @kashf/cli setup:mainnet key        generate KASHF's ECDSA key into .env (no tx)
 //   pnpm --filter @kashf/cli setup:mainnet verify     after Farouk's transfer: creator + capital check
+//   pnpm --filter @kashf/cli setup:mainnet associate -- --confirm associate   USDC association (≈$0.05)
 // The key goes straight into .env and is never printed; only the public EVM address is shown.
-import { PrivateKey } from "@hiero-ledger/sdk";
+import {
+  AccountId,
+  Client,
+  Hbar,
+  PrivateKey,
+  TokenAssociateTransaction,
+  TokenId,
+  type TransactionId,
+} from "@hiero-ledger/sdk";
 import { type MirrorTx, checkCapital, creditsFrom } from "./capital.ts";
 import { hashscan, need, optional, saveToEnv, txIdForHashscan } from "./env.ts";
 
@@ -35,6 +44,57 @@ async function allTransactions(account: string, from: string) {
     next = page?.links?.next;
   }
   return txs;
+}
+
+const sleep = (ms: number) => new Promise<void>((r) => setTimeout(r, ms));
+
+/** A signing step runs only with `--confirm <step>`: Farouk's yes is given in the session first. */
+function confirmed(step: string): void {
+  const i = process.argv.indexOf("--confirm");
+  if (i < 0 || process.argv[i + 1] !== step) {
+    throw new Error(
+      `${step} signs a mainnet transaction: rerun with --confirm ${step} after Farouk's yes`,
+    );
+  }
+}
+
+/** A mainnet client paid and signed by KASHF (its own costs, in its own books). */
+function kashfClient(): { client: Client; id: AccountId; key: PrivateKey } {
+  const id = AccountId.fromString(need("KASHF_MAINNET_ID"));
+  const key = kashfKey();
+  return { client: Client.forMainnet().setOperator(id, key), id, key };
+}
+
+/** ADR-007 floor: never sign if KASHF would end up near MIN_BALANCE_HBAR. */
+async function assertAboveFloor(id: string, feeHbar: number): Promise<number> {
+  const info = await mirror<MirrorAccount>(`/api/v1/accounts/${id}?transactions=false`);
+  const hbar = (info?.balance.balance ?? 0) / 1e8;
+  const floor = Number(need("MIN_BALANCE_HBAR"));
+  if (hbar - feeHbar < floor) {
+    throw new Error(`balance ${hbar} HBAR − fee ${feeHbar} would cross MIN_BALANCE_HBAR ${floor}`);
+  }
+  return hbar;
+}
+
+/**
+ * Reads the transaction back from the mirror: every record under its ID (a hollow account's first
+ * transaction also carries the CRYPTOUPDATEACCOUNT that sets its key) and the total fee charged.
+ */
+async function readBack(txId: TransactionId): Promise<string> {
+  const [payer, rest] = txId.toString().split("@");
+  const mirrorId = `${payer}-${(rest ?? "").replace(".", "-")}`;
+  for (let i = 0; i < 15; i++) {
+    const page = await mirror<{
+      transactions?: { name: string; result: string; charged_tx_fee: number }[];
+    }>(`/api/v1/transactions/${mirrorId}`);
+    const txs = page?.transactions ?? [];
+    if (txs.length) {
+      const fee = txs.reduce((t, x) => t + x.charged_tx_fee, 0) / 1e8;
+      return `${txs.map((x) => `${x.name} ${x.result}`).join(" + ")}, fee ${fee} HBAR`;
+    }
+    await sleep(2000);
+  }
+  return "not on the mirror yet";
 }
 
 function kashfKey(): PrivateKey {
@@ -122,7 +182,54 @@ async function verify(): Promise<void> {
   }
 }
 
-const steps: Record<string, () => void | Promise<void>> = { key, verify };
+/**
+ * Step 3: associate mainnet USDC, signed and paid by KASHF. For an account created by a transfer
+ * to its EVM address this first transaction also sets its key (hollow → complete, T1.3).
+ */
+async function associate(): Promise<void> {
+  const id = need("KASHF_MAINNET_ID");
+  const usdc = need("MAINNET_USDC_TOKEN_ID");
+  const rel = await mirror<{ tokens?: { token_id: string }[] }>(
+    `/api/v1/accounts/${id}/tokens?token.id=${usdc}`,
+  );
+  if (rel?.tokens?.some((t) => t.token_id === usdc)) {
+    console.log("[associate] USDC already associated: unchanged");
+  } else {
+    confirmed("associate");
+    const before = await assertAboveFloor(id, 2);
+    const k = kashfClient();
+    const response = await new TokenAssociateTransaction()
+      .setAccountId(k.id)
+      .setTokenIds([TokenId.fromString(usdc)])
+      .setMaxTransactionFee(new Hbar(2))
+      .execute(k.client);
+    const receipt = await response.getReceipt(k.client);
+    k.client.close();
+    console.log(`[associate] ${receipt.status.toString()} (balance before ${before} HBAR)`);
+    console.log(`[associate] mirror: ${await readBack(response.transactionId)}`);
+    console.log(
+      `[associate] tx (mainnet): ${hashscan("mainnet", "transaction", response.transactionId.toString())}`,
+    );
+  }
+  for (let i = 0; i < 15; i++) {
+    const info = await mirror<MirrorAccount>(`/api/v1/accounts/${id}?transactions=false`);
+    const tokens = await mirror<{ tokens?: { token_id: string }[] }>(
+      `/api/v1/accounts/${id}/tokens?token.id=${usdc}`,
+    );
+    const hasKey = info?.key?._type === "ECDSA_SECP256K1";
+    const hasUsdc = Boolean(tokens?.tokens?.some((t) => t.token_id === usdc));
+    if (hasKey && hasUsdc) {
+      console.log(
+        "[associate] mirror: key ECDSA_SECP256K1 set (no longer hollow), USDC associated",
+      );
+      return;
+    }
+    await sleep(2000);
+  }
+  throw new Error("mirror does not show the key and the USDC association yet: rerun to check");
+}
+
+const steps: Record<string, () => void | Promise<void>> = { key, verify, associate };
 const step = process.argv[2] ?? "";
 const run = steps[step];
 if (!run) {
