@@ -44,3 +44,49 @@
     color: var(--color-ink);
   }
 }
+
+/* Light falling through ledger column rules (hero background). Slow drift; still when the reader
+   prefers reduced motion. */
+.flutes {
+  background:
+    repeating-linear-gradient(
+      90deg,
+      transparent 0 22px,
+      rgb(236 235 230 / 0.06) 34px,
+      transparent 46px 61px
+    ),
+    repeating-linear-gradient(
+      90deg,
+      transparent 0 60px,
+      rgb(236 235 230 / 0.09) 96px,
+      transparent 132px 177px
+    ),
+    repeating-linear-gradient(
+      90deg,
+      transparent 0 180px,
+      rgb(208 138 78 / 0.07) 240px,
+      transparent 300px 410px
+    );
+  filter: blur(5px);
+  mask-image: radial-gradient(ellipse 75% 85% at 72% 18%, #000 25%, transparent 78%);
+  animation: kashf-drift 90s linear infinite;
+}
+@keyframes kashf-drift {
+  to {
+    background-position:
+      610px 0,
+      -1770px 0,
+      2460px 0;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .flutes {
+    animation: none;
+  }
+}
+
+/* Hairline column rules of a ledger page, fixed behind the hero copy. */
+.ledger-rules {
+  background-image: linear-gradient(90deg, rgb(236 235 230 / 0.05) 1px, transparent 1px);
+  background-size: calc(100% / 6) 100%;
+}
