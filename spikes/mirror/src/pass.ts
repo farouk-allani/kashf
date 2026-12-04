@@ -5,7 +5,7 @@
 // the 7 days before the sale. Prints anonymized counts, requests and seconds against the budget.
 // --record writes every mirror response to a JSON file (for step 5's anonymized fixtures; keep it
 // under logs/, which git ignores).
-import { writeFileSync } from "node:fs";
+import { readFileSync, writeFileSync } from "node:fs";
 import { Labels } from "./anon.ts";
 import { MirrorClient, payerOf } from "./client.ts";
 import { bookParams, maxRps, type Network, networkConfig } from "./env.ts";
@@ -27,21 +27,29 @@ const network = argv[0] as Network;
 if (network !== "mainnet" && network !== "testnet") {
   throw new Error("usage: pass.ts <mainnet|testnet> <0.0.x | env:NAME> [--last N] [--record f]");
 }
-const rawSubject = argv[1] ?? "";
-const subject = rawSubject.startsWith("env:")
-  ? (process.env[rawSubject.slice(4)]?.trim() ?? "")
-  : rawSubject;
 const opt = (name: string) => {
   const i = argv.indexOf(name);
   return i > 0 ? argv[i + 1] : undefined;
 };
 const last = Number(opt("--last") ?? "100");
 const recordFile = opt("--record");
+// --replay <fixture.json>: run the same pass from a committed fixture (subject comes from it).
+const replayFile = opt("--replay");
+const fixture = replayFile
+  ? (JSON.parse(readFileSync(replayFile, "utf8")) as {
+      subject: string;
+      responses: Record<string, unknown>;
+    })
+  : undefined;
+const rawSubject = argv[1] ?? "";
+const subject =
+  fixture?.subject ??
+  (rawSubject.startsWith("env:") ? (process.env[rawSubject.slice(4)]?.trim() ?? "") : rawSubject);
 
 const cfg = networkConfig(network);
 const params = bookParams();
 const budget = Number(process.env["MIRROR_REQUEST_BUDGET"] ?? "400");
-const c = new MirrorClient(cfg.mirrorUrl, maxRps(), Boolean(recordFile));
+const c = new MirrorClient(cfg.mirrorUrl, maxRps(), Boolean(recordFile), fixture?.responses);
 const labels = new Labels(network === "mainnet", cfg.feePayers);
 const L = (id: string | null | undefined) => labels.of(id);
 const started = Date.now();

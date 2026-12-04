@@ -27,10 +27,14 @@ export class MirrorClient {
   private readonly minGapMs: number;
   private nextSlot = 0;
 
-  constructor(baseUrl: string, maxRps: number, record = false) {
+  /** Replay mode: answers from a recorded fixture (path → body) and never touches the network. */
+  private readonly fixture: Record<string, unknown> | undefined;
+
+  constructor(baseUrl: string, maxRps: number, record = false, fixture?: Record<string, unknown>) {
     this.baseUrl = baseUrl;
     this.record = record;
     this.minGapMs = 1000 / maxRps;
+    this.fixture = fixture;
   }
 
   /** Spaces requests at least 1000/maxRps ms apart (a simple pacer is enough for one process). */
@@ -43,6 +47,11 @@ export class MirrorClient {
 
   /** GET a mirror path (`/api/v1/...`). 404 returns null; other failures throw after 3 retries. */
   async get<T>(path: string): Promise<T | null> {
+    if (this.fixture) {
+      this.requests++;
+      if (!(path in this.fixture)) throw new Error(`not in fixture: ${path}`);
+      return (this.fixture[path] ?? null) as T | null;
+    }
     for (let attempt = 0; ; attempt++) {
       await this.pace();
       this.requests++;
