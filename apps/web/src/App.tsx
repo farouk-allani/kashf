@@ -1,6 +1,7 @@
 import type { Network } from "@kashf/core";
 import { useCallback, useEffect, useState } from "react";
 import { Flutes, Footer, Header, TopBar } from "./components/Shell.tsx";
+import { BooksCard, OwnBooksSection, useOwnBooks } from "./components/OwnBooks.tsx";
 import { Kicker } from "./components/ui.tsx";
 import { CONFIG, type WebConfig } from "./config.ts";
 import { readPageState, writePageState, type PageState } from "./lib/url.ts";
@@ -30,6 +31,7 @@ function usePageState(config: WebConfig) {
 
 function Page({ config }: { config: WebConfig }) {
   const { network, setNetwork } = usePageState(config);
+  const books = useOwnBooks(config, network);
   const net = config.networks[network];
   if (!net) return null;
   const networks = (Object.keys(config.networks) as Network[]).sort();
@@ -41,10 +43,10 @@ function Page({ config }: { config: WebConfig }) {
       <main>
         <section className="relative">
           <Flutes />
-          <div className="relative mx-auto grid max-w-[1240px] gap-14 px-6 pt-16 pb-20 sm:px-8 lg:grid-cols-[1.12fr_1fr] lg:pt-20">
+          <div className="relative mx-auto grid max-w-[1240px] gap-14 px-6 pt-12 pb-16 sm:px-8 lg:grid-cols-[1.1fr_1fr] lg:pt-14">
             <div>
               <Kicker>A statement of account for AI agents</Kicker>
-              <h1 className="mt-6 font-serif text-[3.4rem] leading-[1.02] tracking-[-0.015em] sm:text-[4.1rem]">
+              <h1 className="mt-6 font-serif text-[2.9rem] leading-[1.02] tracking-[-0.015em] sm:text-[3.6rem]">
                 Half of x402 volume is agents paying themselves.{" "}
                 <em className="text-copper">Kashf finds the other half.</em>
               </h1>
@@ -53,9 +55,10 @@ function Page({ config }: { config: WebConfig }) {
                 else.
               </p>
             </div>
-            <div className="border-t-2 border-paper pt-4" />
+            <BooksCard query={books} net={net} />
           </div>
         </section>
+        <OwnBooksSection query={books} net={net} />
       </main>
       <Footer config={config} net={net} />
     </>
