@@ -5,6 +5,7 @@ import { sendError } from "./http.ts";
 import type { Quoter } from "./quote.ts";
 import { RateLimiter, rateLimit } from "./rate-limit.ts";
 import { quoteRoutes } from "./routes/quote.ts";
+import { statementRoutes, type StatementRouteOptions } from "./routes/statement.ts";
 
 export type AppOptions = {
   /** Proxies in front of the API: req.ip is then the client's address (API_TRUST_PROXY). */
@@ -14,6 +15,8 @@ export type AppOptions = {
   now?: () => number;
   /** Prices and quotes (GET /v1/quote, the 402 of POST /v1/statement). */
   quoter?: Quoter;
+  /** POST /v1/statement (x402); needs the quoter it names. */
+  statement?: StatementRouteOptions;
   /** Where unexpected errors are reported (never with a key: none reaches a request). */
   log?: (line: string) => void;
 };
@@ -27,6 +30,7 @@ export function createApp(o: AppOptions): Express {
 
   const router = Router();
   if (o.quoter) quoteRoutes(router, o.quoter);
+  if (o.statement) statementRoutes(router, o.statement);
   app.use(router);
 
   app.use((_req, res) => {
