@@ -9,3 +9,13 @@ export {
   type FetchLike,
   type Page,
 } from "./client.ts";
+export {
+  accountInfo,
+  creatorOf,
+  isSystemAccount,
+  keyHolders,
+  payerOf,
+  publicKeyOf,
+  type AccountInfo,
+} from "./accounts.ts";
+export { HubCache, isHubAt } from "./hubs.ts";
