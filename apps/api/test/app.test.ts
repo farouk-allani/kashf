@@ -33,6 +33,37 @@ describe("createApp", () => {
   });
 });
 
+describe("GET / and GET /healthz", () => {
+  let s: Awaited<ReturnType<typeof serve>>;
+  beforeAll(async () => {
+    const about = { network: "testnet" as const, webUrl: "https://kashf.example" };
+    s = await serve(createApp({ trustProxy: 0, rateLimitPerHour: 100, about, log: () => {} }));
+  });
+  afterAll(() => s.close());
+
+  it("says what this Kashf is, its network, its page and its routes", async () => {
+    const r = await fetch(`${s.url}/`);
+    expect(r.status).toBe(200);
+    const body = (await r.json()) as {
+      name: string;
+      network: string;
+      page: string;
+      routes: { route: string; paid: boolean }[];
+    };
+    expect(body.name).toBe("Kashf");
+    expect(body.network).toBe("testnet");
+    expect(body.page).toBe("https://kashf.example");
+    expect(body.routes.filter((x) => x.paid).map((x) => x.route)).toEqual(["POST /v1/statement"]);
+    expect(body.routes[0]?.route).toContain("network=testnet");
+  });
+
+  it("answers the host's health check with the network only", async () => {
+    const r = await fetch(`${s.url}/healthz`);
+    expect(r.status).toBe(200);
+    expect(await r.json()).toEqual({ ok: true, network: "testnet" });
+  });
+});
+
 describe("loadApiEnv", () => {
   it("reads the page URL, the proxy count and the mainnet approval", () => {
     const env = { WEB_PUBLIC_URL: "https://kashf.example/", API_TRUST_PROXY: "1" };

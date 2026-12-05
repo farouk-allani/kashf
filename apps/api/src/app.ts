@@ -6,6 +6,7 @@ import { sendError } from "./http.ts";
 import type { Quoter } from "./quote.ts";
 import { RateLimiter, rateLimit } from "./rate-limit.ts";
 import type { AttestationIndex } from "./attestations.ts";
+import { aboutRoutes, type About } from "./routes/about.ts";
 import { attestationRoutes } from "./routes/attestations.ts";
 import { badgeRoutes } from "./routes/badge.ts";
 import { quoteRoutes } from "./routes/quote.ts";
@@ -21,6 +22,8 @@ export type AppOptions = {
   quoter?: Quoter;
   /** POST /v1/statement (x402); needs the quoter it names. */
   statement?: StatementRouteOptions;
+  /** GET / (what this Kashf is, its routes) and GET /healthz. */
+  about?: About;
   /** GET /v1/attestations/:account and the badge. */
   attestations?: { index: AttestationIndex; network: Network; usdcTokenId: string };
   /** Where unexpected errors are reported (never with a key: none reaches a request). */
@@ -35,6 +38,7 @@ export function createApp(o: AppOptions): Express {
   app.use(express.json({ limit: "16kb" }));
 
   const router = Router();
+  if (o.about) aboutRoutes(router, o.about);
   if (o.quoter) quoteRoutes(router, o.quoter);
   if (o.statement) statementRoutes(router, o.statement);
   if (o.attestations) {

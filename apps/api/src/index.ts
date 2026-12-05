@@ -90,6 +90,7 @@ const app = createApp({
   rateLimitPerHour: service.api.rateLimitPerIpPerHour,
   quoter,
   log,
+  about: { network: cfg.network, webUrl: env.webPublicUrl },
   attestations: { index, network: cfg.network, usdcTokenId: cfg.usdcTokenId },
   statement: {
     quoter,
