@@ -58,3 +58,39 @@ Message #1 on the testnet topic is not a sale: it is the worst-case ATTEST writt
 Payments #7 and #8 are one agent asking twice for the same statement, 10 seconds apart, before Kashf had a retry rule. It was charged twice for one statement. The retry rule below now prevents a second charge.
 
 Outside agents A and B are not linked to each other or to Kashf within 3 hops, so they count as 2 distinct customers.
+
+### A paid retry is never charged twice
+
+Since Dec 5, when an agent asks again for a statement it paid for in the last 10 minutes (same payer, account, period and network), Kashf finds its own ATTEST on HCS. It then rebuilds that statement from the mirror node and checks the hash. It returns that statement with a `Kashf-Already-Paid` header. The new payment is verified but never settled ([`apps/api/src/retry.ts`](apps/api/src/retry.ts)).
+
+Live check on testnet, Dec 5, with the builder's labelled testnet account:
+
+| Call                                    | Reply                                                                                | On chain                                                                                                                                                           |
+| --------------------------------------- | ------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| 1                                       | HTTP 200 in 7.1 s, hash `c34be7d8…b68c`                                              | [settlement](https://hashscan.io/testnet/transaction/0.0.7162784@1796487617.017251890) + [ATTEST #9](https://hashscan.io/testnet/transaction/1796487628.497162104) |
+| 2, same request, a newly signed payment | HTTP 200 in 1.5 s, same hash, `Kashf-Already-Paid: 0.0.7162784@1796487617.017251890` | nothing: the mirror node shows one transfer and one ATTEST                                                                                                         |
+
+### Listed on a marketplace (testnet)
+
+Kashf's testnet API is registered as merchant #8 on [h402](https://api.h402.007575.xyz/), a Hedera x402 marketplace. Its `POST /v1/statement` listing is waiting for h402's verification purchase, so it is not in the [public catalog](https://api.h402.007575.xyz/listings) yet. To be listed, the API:
+
+- settles testnet payments through h402's facilitator, next to Blocky402's. A statement uses the facilitators in force at its own `asOf`, so the statements published before the change still rebuild to the same hash;
+- prices an empty `{}` request as the marketplace's example input;
+- declares Bazaar discovery metadata (`@x402/extensions` 2.32.0), with the input schema taken from the API's own request schema;
+- serves the merchant challenge at [`/.well-known/market-challenge`](https://api.testnet.kashf.dev/.well-known/market-challenge).
+
+Payment #10 above is the builder's labelled test through h402's facilitator.
+
+### The demo entity (labelled fixture, Hedera testnet)
+
+A labelled demo entity puts a line in every column. It has a seller and a treasury that it declares, a related account the treasury created and the entity does not declare, and an outside buyer created by a different account. Each buyer pays the seller once over x402 in testnet HBAR. Kashf's statement for the seller plus the treasury: 12 lines, hash `9a1ee0a43966687e53e6345be6620b7530eb1a5a09e4fb1c962b012df8f7f0d6`.
+
+| Column                | Line                                                                                                                                                                                                             | Why                                                                                        |
+| --------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------ |
+| external              | [sale from the outside buyer](https://hashscan.io/testnet/transaction/0.0.7162784@1796485653.562031741)                                                                                                          | no link found within 3 hops                                                                |
+| related               | [sale from the related account](https://hashscan.io/testnet/transaction/0.0.7162784@1796485643.690901739)                                                                                                        | lineage: created by the treasury, which the owner created; funding: the treasury funded it |
+| internal (eliminated) | [treasury → seller, 1 HBAR](https://hashscan.io/testnet/transaction/0.0.11746292@1796485185.858230429) and [the sweep back, 0.2 HBAR](https://hashscan.io/testnet/transaction/0.0.11746291@1796485189.063272823) | both accounts are declared by the entity                                                   |
+| owner                 | 2 × 5 HBAR from the owner                                                                                                                                                                                        | the owner created the seller                                                               |
+| cost                  | network fees and the 2 HBAR that created the related account                                                                                                                                                     | outgoing                                                                                   |
+
+<!-- T3.1: the same entity resolved from its ENS name (ENSIP-28 accounts with consent) and the consolidated statement go here. -->
