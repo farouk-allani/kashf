@@ -20,6 +20,14 @@ const testnet = {
   TESTNET_ATTEST_TOPIC_ID: id(12),
   TESTNET_LEDGER_TOPIC_ID: id(13),
 };
+const mainnet = {
+  MAINNET_MIRROR_URL: "https://mirror.main.example",
+  MAINNET_USDC_TOKEN_ID: id(21),
+  FACILITATOR_FEE_PAYERS: id(22),
+  KASHF_MAINNET_ID: id(23),
+  MAINNET_ATTEST_TOPIC_ID: id(24),
+  MAINNET_LEDGER_TOPIC_ID: id(25),
+};
 
 describe("public env", () => {
   it("never lists a name that could hold a secret", () => {
@@ -59,7 +67,36 @@ describe("parseConfig", () => {
     expect(r.config.networks.testnet?.mirrorUrl).toBe("https://mirror.example");
     expect(r.config.networks.testnet?.facilitatorFeePayers).toEqual([id(7), id(9)]);
     expect(r.config.params).toEqual({ hops: 3, hubMin: 10, fundingWindowDays: 7 });
-    expect(r.config.apiUrl).toBeNull();
+    expect(r.config.networks.testnet?.apiUrl).toBeNull();
+  });
+
+  it("gives each network its own API address, and ignores the single one once any is set", () => {
+    const r = parseConfig({
+      ...common,
+      ...testnet,
+      ...mainnet,
+      TESTNET_API_PUBLIC_URL: "https://api.testnet.example/",
+      API_PUBLIC_URL: "https://legacy.example",
+    });
+    expect(r.ok).toBe(true);
+    if (!r.ok) return;
+    expect(r.config.networks.testnet?.apiUrl).toBe("https://api.testnet.example");
+    // The mainnet view must never link to another network's API.
+    expect(r.config.networks.mainnet?.apiUrl).toBeNull();
+  });
+
+  it("still reads the single API address when no network has its own", () => {
+    const r = parseConfig({ ...common, ...testnet, API_PUBLIC_URL: "https://api.example/" });
+    expect(r.ok).toBe(true);
+    if (!r.ok) return;
+    expect(r.config.networks.testnet?.apiUrl).toBe("https://api.example");
+  });
+
+  it("names a malformed API address once", () => {
+    const r = parseConfig({ ...common, ...testnet, ...mainnet, API_PUBLIC_URL: "ftp://nope" });
+    expect(r.ok).toBe(false);
+    if (r.ok) return;
+    expect(r.problems.filter((p) => p.startsWith("API_PUBLIC_URL"))).toHaveLength(1);
   });
 
   it("names every problem of a half-set network", () => {

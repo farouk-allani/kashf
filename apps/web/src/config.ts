@@ -15,6 +15,8 @@ export type NetworkConfig = {
   kashfAccount: string;
   attestTopic: string;
   ledgerTopic: string;
+  /** The hosted API serving this network (quote links), or null when none is set. */
+  apiUrl: string | null;
 };
 
 export type WebConfig = {
@@ -22,7 +24,6 @@ export type WebConfig = {
   networks: Partial<Record<Network, NetworkConfig>>;
   params: { hops: number; hubMin: number; fundingWindowDays: number };
   mirror: { maxRps: number; requestBudget: number };
-  apiUrl: string | null;
 };
 
 export type ConfigResult = { ok: true; config: WebConfig } | { ok: false; problems: string[] };
@@ -60,7 +61,33 @@ const NAMES = {
     attestTopic: "TESTNET_ATTEST_TOPIC_ID",
     ledgerTopic: "TESTNET_LEDGER_TOPIC_ID",
   },
-} as const satisfies Record<Network, Record<keyof Omit<NetworkConfig, "network">, string>>;
+} as const satisfies Record<
+  Network,
+  Record<keyof Omit<NetworkConfig, "network" | "apiUrl">, string>
+>;
+
+/** Each network's API. The single API_PUBLIC_URL (one API for the whole page) is read only when no
+ *  network has its own, so a view never links to the API of another network. */
+const API_NAMES = {
+  mainnet: "MAINNET_API_PUBLIC_URL",
+  testnet: "TESTNET_API_PUBLIC_URL",
+} as const satisfies Record<Network, string>;
+
+function apiUrls(env: PublicEnv, problems: string[]): Record<Network, string | null> {
+  const perNetwork = Network.options.some((n) => env[API_NAMES[n]]);
+  const out = {} as Record<Network, string | null>;
+  for (const network of Network.options) {
+    const name = perNetwork ? API_NAMES[network] : "API_PUBLIC_URL";
+    const raw = env[name];
+    const parsed = raw ? url.safeParse(raw) : null;
+    if (parsed && !parsed.success) {
+      const problem = `${name}: expected an http(s) URL`;
+      if (!problems.includes(problem)) problems.push(problem);
+    }
+    out[network] = parsed?.success ? parsed.data : null;
+  }
+  return out;
+}
 
 function networkConfig(env: PublicEnv, network: Network, problems: string[]) {
   const n = NAMES[network];
@@ -88,6 +115,7 @@ function networkConfig(env: PublicEnv, network: Network, problems: string[]) {
     kashfAccount: d[n.kashfAccount],
     attestTopic: d[n.attestTopic],
     ledgerTopic: d[n.ledgerTopic],
+    apiUrl: null,
   } as NetworkConfig;
 }
 
@@ -99,9 +127,10 @@ export function parseConfig(env: PublicEnv): ConfigResult {
       problems.push(`${issue.path.join(".")}: ${issue.message}`);
   }
   const networks: WebConfig["networks"] = {};
+  const apis = apiUrls(env, problems);
   for (const network of Network.options) {
     const c = networkConfig(env, network, problems);
-    if (c) networks[network] = c;
+    if (c) networks[network] = { ...c, apiUrl: apis[network] };
   }
   const available = Network.options.filter((n) => networks[n]);
   if (available.length === 0 && problems.length === 0) {
@@ -109,8 +138,6 @@ export function parseConfig(env: PublicEnv): ConfigResult {
   }
   const wanted = Network.safeParse(env.WEB_DEFAULT_NETWORK);
   const defaultNetwork = wanted.success && networks[wanted.data] ? wanted.data : available[0];
-  const apiUrl = env.API_PUBLIC_URL ? url.safeParse(env.API_PUBLIC_URL) : null;
-  if (apiUrl && !apiUrl.success) problems.push("API_PUBLIC_URL: expected an http(s) URL");
   if (problems.length > 0 || !common.success || !defaultNetwork) {
     return { ok: false, problems };
   }
@@ -128,7 +155,6 @@ export function parseConfig(env: PublicEnv): ConfigResult {
         maxRps: common.data.MIRROR_MAX_RPS,
         requestBudget: common.data.MIRROR_REQUEST_BUDGET,
       },
-      apiUrl: apiUrl?.success ? apiUrl.data : null,
     },
   };
 }

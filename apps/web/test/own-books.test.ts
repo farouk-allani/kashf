@@ -23,6 +23,7 @@ const net: NetworkConfig = {
   kashfAccount: rec.subject,
   attestTopic: "0.0.9000100",
   ledgerTopic: LEDGER,
+  apiUrl: null,
 };
 
 const entry: HcsMessage = {

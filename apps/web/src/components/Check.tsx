@@ -219,7 +219,7 @@ export function CheckSection({
         ) : !query.data ? (
           <Progress account={account} step={step} />
         ) : query.data.kind === "none" ? (
-          <NoStatement account={query.data.account} config={config} />
+          <NoStatement account={query.data.account} net={net} />
         ) : query.data.kind === "entity" ? (
           <Notice title="This statement covers an ENS entity.">{query.data.message}</Notice>
         ) : (
@@ -326,7 +326,7 @@ function Progress({ account, step }: { account: string; step: { key: string; det
   );
 }
 
-function NoStatement({ account, config }: { account: string; config: WebConfig }) {
+function NoStatement({ account, net }: { account: string; net: NetworkConfig }) {
   return (
     <div className="max-w-2xl">
       <p className="font-mono text-[0.9rem] text-muted">{account}</p>
@@ -337,9 +337,9 @@ function NoStatement({ account, config }: { account: string; config: WebConfig }
         Its owner can request one by paying from it. Kashf publishes nothing about an account that
         did not pay for its own statement.
       </p>
-      {config.apiUrl && (
+      {net.apiUrl && (
         <p className="mt-5 font-mono text-[0.8rem]">
-          <ExtLink href={`${config.apiUrl}/v1/quote?account=${encodeURIComponent(account)}`}>
+          <ExtLink href={`${net.apiUrl}/v1/quote?account=${encodeURIComponent(account)}`}>
             See the price of a statement
           </ExtLink>
         </p>
