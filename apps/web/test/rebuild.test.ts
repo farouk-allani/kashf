@@ -48,7 +48,7 @@ function client(responses: Record<string, unknown>) {
   return new MirrorClient({ baseUrl: net.mirrorUrl, maxRps: 1000, fetch: replayFetch(responses) });
 }
 
-async function publishedAttest(method?: Method): Promise<Attest> {
+async function publishedAttest(method?: Method, entity?: string): Promise<Attest> {
   const { input } = await gatherStatementInput({
     client: client(rec.responses),
     hubCache: new HubCache(),
@@ -58,6 +58,9 @@ async function publishedAttest(method?: Method): Promise<Attest> {
     asOf: rec.asOf,
     params,
     requestBudget: 400,
+    ...(entity
+      ? { entity, perimeter: [{ account: rec.subject, source: "subject" as const }] }
+      : {}),
   });
   const s = buildStatement({ ...input, ...(method ? { method } : {}) });
   return attestFor(s, {
@@ -83,7 +86,7 @@ function topicPage(messages: { attest: unknown; payer: string }[]) {
   };
 }
 
-async function check(attest: StoredAttest) {
+async function check(attest: StoredAttest, declared?: string[]) {
   return verifyAttestation({
     client: client(rec.responses),
     hubCache: new HubCache(),
@@ -91,6 +94,7 @@ async function check(attest: StoredAttest) {
     params,
     requestBudget: 400,
     attest,
+    ...(declared ? { declared } : {}),
   });
 }
 
@@ -170,5 +174,17 @@ describe("verifyAttestation", () => {
         message: { ...a, entity: "example-entity.eth" },
       }),
     ).rejects.toBeInstanceOf(EntityNotSupported);
+  });
+
+  it("rebuilds an entity ATTEST with the perimeter its name declares now (ADR-030)", async () => {
+    const a = await publishedAttest(undefined, "example-entity.eth");
+    expect(a.entity).toBe("example-entity.eth");
+    expect(a.hash).not.toBe((await publishedAttest()).hash);
+    const v = await check({ sequence: 2, consensusTimestamp: "1830001000.000000000", message: a }, [
+      rec.subject,
+    ]);
+    expect(v.equal).toBe(true);
+    expect(v.statement.entity).toBe("example-entity.eth");
+    expect(v.statement.perimeter).toEqual([{ account: rec.subject, source: "subject" }]);
   });
 });

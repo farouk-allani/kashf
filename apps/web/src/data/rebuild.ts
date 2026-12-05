@@ -68,10 +68,12 @@ export type Verification = {
   requests: number;
 };
 
+/** An entity ATTEST asked to be rebuilt without the perimeter its ENS name declares now. */
 export class EntityNotSupported extends Error {
   constructor(entity: string) {
     super(
-      `this statement covers the ENS entity ${entity}; entity statements are checked here soon`,
+      `this statement covers the ENS entity ${entity}: check it by its name, so the accounts it ` +
+        `declares are read first`,
     );
     this.name = "EntityNotSupported";
   }
@@ -102,10 +104,18 @@ export async function verifyAttestation(o: {
   params: StatementInputParams;
   requestBudget: number;
   attest: StoredAttest;
+  /**
+   * An entity ATTEST only: the Hedera accounts its ENS name declares with valid consent now
+   * (ADR-030). The ATTEST does not carry its perimeter, so a declaration changed since shows as
+   * drift, never as a silent match.
+   */
+  declared?: string[];
   onStep?: (step: RebuildStep, detail?: string) => void;
 }): Promise<Verification> {
   const a = o.attest.message;
-  if (a.entity) throw new EntityNotSupported(a.entity);
+  if (a.entity && !o.declared) throw new EntityNotSupported(a.entity);
+  // The same perimeter the API gathers: the payer as subject, every other declared account.
+  const others = [...new Set(o.declared ?? [])].filter((x) => x !== a.subject).sort();
   o.onStep?.("facts");
   const { input, requests } = await gatherStatementInput({
     client: o.client,
@@ -116,6 +126,15 @@ export async function verifyAttestation(o: {
     asOf: a.asOf,
     params: o.params,
     requestBudget: o.requestBudget,
+    ...(a.entity
+      ? {
+          entity: a.entity,
+          perimeter: [
+            { account: a.subject, source: "subject" as const },
+            ...others.map((account) => ({ account, source: "ensip28" as const })),
+          ],
+        }
+      : {}),
   });
   o.onStep?.("rebuild", `${requests} mirror requests`);
   // The rules the statement was published with, not today's: a kashf-1 ATTEST stays checkable.
