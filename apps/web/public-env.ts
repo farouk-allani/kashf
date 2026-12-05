@@ -25,6 +25,18 @@ export const PUBLIC_ENV_NAMES = [
   "KASHF_TESTNET_ID",
   "TESTNET_ATTEST_TOPIC_ID",
   "TESTNET_LEDGER_TOPIC_ID",
+  // ENS, read live in the browser (T3.2): a public RPC with no key, the UniversalResolver, Kashf's
+  // own name, the labelled demo entity's name, the text key Kashf writes (ENS_RECORD_KEY, renamed
+  // because a public name never says KEY) and each Hedera network's EVM chain ID and JSON-RPC relay.
+  "VITE_ENS_RPC_URL",
+  "ENS_UNIVERSAL_RESOLVER",
+  "KASHF_ENS_NAME",
+  "DEMO_ENTITY_ENS_NAME",
+  "ENS_KASHF_RECORD",
+  "HEDERA_MAINNET_EVM_CHAIN_ID",
+  "HEDERA_TESTNET_EVM_CHAIN_ID",
+  "HEDERA_MAINNET_RPC_URL",
+  "HEDERA_TESTNET_RPC_URL",
 ] as const;
 
 export type PublicEnvName = (typeof PUBLIC_ENV_NAMES)[number];

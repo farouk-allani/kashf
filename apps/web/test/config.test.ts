@@ -127,4 +127,58 @@ describe("parseConfig", () => {
     if (r.ok) return;
     expect(r.problems.length).toBeGreaterThan(0);
   });
+
+  const ens = {
+    VITE_ENS_RPC_URL: "https://rpc.example/",
+    ENS_UNIVERSAL_RESOLVER: `0x${"ab".repeat(20)}`,
+    KASHF_ENS_NAME: "Books.eth",
+    ENS_KASHF_RECORD: "books",
+  };
+
+  it("has no ENS when no ENS name is set", () => {
+    const r = parseConfig({ ...common, ...testnet });
+    expect(r.ok && r.config.ens).toBeNull();
+  });
+
+  it("reads ENS (lowercased names, the demo name optional) and each network's EVM side", () => {
+    const r = parseConfig({
+      ...common,
+      ...testnet,
+      ...ens,
+      DEMO_ENTITY_ENS_NAME: "example-entity.eth",
+      HEDERA_TESTNET_EVM_CHAIN_ID: "296",
+      HEDERA_TESTNET_RPC_URL: "https://relay.example/api/",
+    });
+    expect(r.ok).toBe(true);
+    if (!r.ok) return;
+    expect(r.config.ens).toEqual({
+      rpcUrl: "https://rpc.example",
+      universalResolver: ens.ENS_UNIVERSAL_RESOLVER,
+      kashfName: "books.eth",
+      recordKey: "books",
+      demoName: "example-entity.eth",
+    });
+    expect(r.config.networks.testnet?.evmChainId).toBe(296);
+    expect(r.config.networks.testnet?.rpcUrl).toBe("https://relay.example/api");
+  });
+
+  it("names the ENS settings that are missing or malformed when some are set", () => {
+    const r = parseConfig({
+      ...common,
+      ...testnet,
+      VITE_ENS_RPC_URL: "https://rpc.example",
+      ENS_UNIVERSAL_RESOLVER: "nope",
+      HEDERA_TESTNET_EVM_CHAIN_ID: "x",
+    });
+    expect(r.ok).toBe(false);
+    if (r.ok) return;
+    expect(r.problems).toEqual(
+      expect.arrayContaining([
+        "ENS_UNIVERSAL_RESOLVER: expected a 0x address",
+        "KASHF_ENS_NAME is missing",
+        "ENS_KASHF_RECORD is missing",
+        "HEDERA_TESTNET_EVM_CHAIN_ID: expected a whole number",
+      ]),
+    );
+  });
 });

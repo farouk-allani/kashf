@@ -38,6 +38,8 @@ const net: NetworkConfig = {
   attestTopic: TOPIC,
   ledgerTopic: "0.0.9000101",
   apiUrl: null,
+  evmChainId: null,
+  rpcUrl: null,
 };
 const params = { hops: 3, hubMin: 25, fundingWindowDays: 7, facilitatorFeePayers: ["0.0.7001"] };
 const period = { from: info.created_timestamp, to: rec.asOf };

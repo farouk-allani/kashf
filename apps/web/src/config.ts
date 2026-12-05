@@ -18,6 +18,22 @@ export type NetworkConfig = {
   ledgerTopic: string;
   /** The hosted API serving this network (quote links), or null when none is set. */
   apiUrl: string | null;
+  /** ENSIP-28 lists this network's accounts under its EVM chain ID; null when not set. */
+  evmChainId: number | null;
+  /** The network's public JSON-RPC relay (code and ERC-1271 checks for ENSIP-28); null when not set. */
+  rpcUrl: string | null;
+};
+
+/** ENS, resolved live in the browser (T3.2). Null when the build has no ENS settings. */
+export type EnsConfig = {
+  rpcUrl: string;
+  universalResolver: `0x${string}`;
+  /** Kashf's own name: its address holds the grant, its records say where to buy a statement. */
+  kashfName: string;
+  /** The text key Kashf writes on an entity's name. */
+  recordKey: string;
+  /** The labelled demo entity, offered as an example; null when not set. */
+  demoName: string | null;
 };
 
 export type WebConfig = {
@@ -25,6 +41,7 @@ export type WebConfig = {
   networks: Partial<Record<Network, NetworkConfig>>;
   params: { hops: number; hubMin: number; fundingWindowDays: number };
   mirror: { maxRps: number; requestBudget: number };
+  ens: EnsConfig | null;
 };
 
 export type ConfigResult = { ok: true; config: WebConfig } | { ok: false; problems: string[] };
@@ -65,7 +82,7 @@ const NAMES = {
   },
 } as const satisfies Record<
   Network,
-  Record<keyof Omit<NetworkConfig, "network" | "apiUrl">, string>
+  Record<keyof Omit<NetworkConfig, "network" | "apiUrl" | "evmChainId" | "rpcUrl">, string>
 >;
 
 /** Each network's API. The single API_PUBLIC_URL (one API for the whole page) is read only when no
@@ -89,6 +106,67 @@ function apiUrls(env: PublicEnv, problems: string[]): Record<Network, string | n
     out[network] = parsed?.success ? parsed.data : null;
   }
   return out;
+}
+
+const EVM = {
+  mainnet: { chainId: "HEDERA_MAINNET_EVM_CHAIN_ID", rpcUrl: "HEDERA_MAINNET_RPC_URL" },
+  testnet: { chainId: "HEDERA_TESTNET_EVM_CHAIN_ID", rpcUrl: "HEDERA_TESTNET_RPC_URL" },
+} as const satisfies Record<Network, Record<"chainId" | "rpcUrl", string>>;
+
+function evmOf(env: PublicEnv, network: Network, problems: string[]) {
+  const names = EVM[network];
+  const chainId = env[names.chainId] ? positiveInt.safeParse(env[names.chainId]) : null;
+  const rpcUrl = env[names.rpcUrl] ? url.safeParse(env[names.rpcUrl]) : null;
+  if (chainId && !chainId.success) problems.push(`${names.chainId}: expected a whole number`);
+  if (rpcUrl && !rpcUrl.success) problems.push(`${names.rpcUrl}: expected an http(s) URL`);
+  return {
+    evmChainId: chainId?.success ? chainId.data : null,
+    rpcUrl: rpcUrl?.success ? rpcUrl.data : null,
+  };
+}
+
+const ENS_NAMES = [
+  "VITE_ENS_RPC_URL",
+  "ENS_UNIVERSAL_RESOLVER",
+  "KASHF_ENS_NAME",
+  "ENS_KASHF_RECORD",
+] as const;
+const ensName = z
+  .string()
+  .regex(/^[^\s.]+(\.[^\s.]+)+$/, "expected a dotted ENS name")
+  .transform((n) => n.toLowerCase());
+const Ens = z.object({
+  VITE_ENS_RPC_URL: url,
+  ENS_UNIVERSAL_RESOLVER: z
+    .string()
+    .regex(/^0x[0-9a-fA-F]{40}$/, "expected a 0x address")
+    .transform((a) => a as `0x${string}`),
+  KASHF_ENS_NAME: ensName,
+  ENS_KASHF_RECORD: z.string().regex(/^[a-z0-9-]+$/, "expected one text key"),
+  DEMO_ENTITY_ENS_NAME: ensName.optional(),
+});
+
+/** ENS is on when its names are set; some set and some missing is a problem, never a guess. */
+function ensConfig(env: PublicEnv, problems: string[]): EnsConfig | null {
+  if (!ENS_NAMES.some((n) => env[n])) return null;
+  const parsed = Ens.safeParse(env);
+  if (!parsed.success) {
+    for (const issue of parsed.error.issues) {
+      const name = issue.path.join(".");
+      problems.push(
+        env[name as keyof PublicEnv] ? `${name}: ${issue.message}` : `${name} is missing`,
+      );
+    }
+    return null;
+  }
+  const d = parsed.data;
+  return {
+    rpcUrl: d.VITE_ENS_RPC_URL,
+    universalResolver: d.ENS_UNIVERSAL_RESOLVER,
+    kashfName: d.KASHF_ENS_NAME,
+    recordKey: d.ENS_KASHF_RECORD,
+    demoName: d.DEMO_ENTITY_ENS_NAME ?? null,
+  };
 }
 
 function networkConfig(env: PublicEnv, network: Network, problems: string[]) {
@@ -118,6 +196,8 @@ function networkConfig(env: PublicEnv, network: Network, problems: string[]) {
     attestTopic: d[n.attestTopic],
     ledgerTopic: d[n.ledgerTopic],
     apiUrl: null,
+    evmChainId: null,
+    rpcUrl: null,
   } as NetworkConfig;
 }
 
@@ -132,8 +212,9 @@ export function parseConfig(env: PublicEnv): ConfigResult {
   const apis = apiUrls(env, problems);
   for (const network of Network.options) {
     const c = networkConfig(env, network, problems);
-    if (c) networks[network] = { ...c, apiUrl: apis[network] };
+    if (c) networks[network] = { ...c, apiUrl: apis[network], ...evmOf(env, network, problems) };
   }
+  const ens = ensConfig(env, problems);
   const available = Network.options.filter((n) => networks[n]);
   if (available.length === 0 && problems.length === 0) {
     problems.push("no network is configured (set the MAINNET_* or TESTNET_* names)");
@@ -157,6 +238,7 @@ export function parseConfig(env: PublicEnv): ConfigResult {
         maxRps: common.data.MIRROR_MAX_RPS,
         requestBudget: common.data.MIRROR_REQUEST_BUDGET,
       },
+      ens,
     },
   };
 }

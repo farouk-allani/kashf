@@ -24,6 +24,8 @@ const net: NetworkConfig = {
   attestTopic: "0.0.9000100",
   ledgerTopic: LEDGER,
   apiUrl: null,
+  evmChainId: null,
+  rpcUrl: null,
 };
 
 const entry: HcsMessage = {

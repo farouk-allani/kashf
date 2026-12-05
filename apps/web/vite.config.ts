@@ -1,15 +1,26 @@
 import tailwindcss from "@tailwindcss/vite";
 import react from "@vitejs/plugin-react";
+import { existsSync, readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
+import { parseEnv } from "node:util";
 import { defineConfig, loadEnv } from "vite";
 import { pickPublicEnv } from "./public-env.ts";
 
 const repoRoot = fileURLToPath(new URL("../..", import.meta.url));
 
 export default defineConfig(({ mode }) => {
-  // The repo's .env locally, the host's settings on a deploy (those win). Only the public list is
-  // copied into the bundle (public-env.ts).
-  const env = { ...loadEnv(mode, repoRoot, ""), ...process.env };
+  // .env.example's public defaults (ENS deployments, relays), then the repo's .env locally, then the
+  // host's settings on a deploy (each wins over the one before). Only the public list is copied into
+  // the bundle (public-env.ts).
+  const example = `${repoRoot}.env.example`;
+  const defaults = existsSync(example) ? parseEnv(readFileSync(example, "utf8")) : {};
+  const env: Record<string, string | undefined> = {
+    ...defaults,
+    ...loadEnv(mode, repoRoot, ""),
+    ...process.env,
+  };
+  // The one text key Kashf writes on an entity's name: public, but its setting's name says KEY.
+  env.ENS_KASHF_RECORD ??= env.ENS_RECORD_KEY;
   return {
     plugins: [react(), tailwindcss()],
     // No prefix any variable has: `import.meta.env` never carries the environment into the page.
