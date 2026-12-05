@@ -70,3 +70,33 @@ export function columnsView(s: Statement, names: ReadonlyMap<string, string>): C
 export function missingColumns(view: readonly ColumnView[]): Column[] {
   return DEMO_COLUMNS.filter((c) => !view.find((v) => v.column === c)?.lines.length);
 }
+
+export type DemoRoles = { treasury: string; related: string; external: string };
+
+/**
+ * T3.1 acceptance on a consolidated demo-entity statement: the treasury's transfers are internal,
+ * what DEMO_RELATED (linked, not declared on the name) paid in is related, what DEMO_EXTERNAL paid
+ * in is external. Money the entity sent out to them (e.g. creating DEMO_RELATED) is a cost.
+ */
+export function entityChecks(s: Statement, entity: string, r: DemoRoles) {
+  const columnsOf = (id: string, inOnly: boolean) =>
+    new Set(
+      s.lines
+        .filter((l) => l.counterparty === id && (!inOnly || l.dir === "in"))
+        .map((l) => l.column),
+    );
+  const only = (id: string, column: Column, inOnly = false) => {
+    const seen = columnsOf(id, inOnly);
+    return seen.size === 1 && seen.has(column);
+  };
+  return [
+    { label: `the statement names the entity ${entity}`, ok: s.entity === entity },
+    {
+      label: "DEMO_TREASURY is declared beside the payer (ENSIP-28)",
+      ok: s.perimeter.some((p) => p.account === r.treasury && p.source === "ensip28"),
+    },
+    { label: "DEMO_TREASURY ↔ DEMO_SELLER is internal", ok: only(r.treasury, "internal") },
+    { label: "DEMO_RELATED is related (undeclared)", ok: only(r.related, "related", true) },
+    { label: "DEMO_EXTERNAL is external", ok: only(r.external, "external", true) },
+  ];
+}

@@ -42,3 +42,14 @@ describe("ensEntityService", () => {
     await expect(s.writeRecord?.(entity, "{}")).rejects.toThrow("has no resolver");
   });
 });
+
+describe("ensEntityService reader", () => {
+  it("takes Kashf's wallet address for reads without holding a key", () => {
+    const s = ensEntityService({
+      ...BASE,
+      reader: { wallet: privateKeyToAccount(KEY).address, recordKey: "kashf" },
+    });
+    expect(s.writeRecord).toBeUndefined();
+    expect(s.wallet).toBeUndefined();
+  });
+});

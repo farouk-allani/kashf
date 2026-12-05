@@ -3,6 +3,7 @@ import type { Statement } from "@kashf/core";
 import {
   DEMO_MEMO,
   columnsView,
+  entityChecks,
   findFlow,
   missingColumns,
   type MirrorTransfer,
@@ -119,5 +120,55 @@ describe("columnsView", () => {
 
   it("lists the demo columns still empty", () => {
     expect(missingColumns(columnsView(statement, names))).toEqual(["owner"]);
+  });
+});
+
+describe("entityChecks (T3.1)", () => {
+  const roles = { treasury: TREASURY, related: "0.0.9300", external: BUYER };
+  const line = (counterparty: string, column: string, dir = "in") => ({
+    counterparty,
+    column,
+    dir,
+  });
+  const statement = (
+    lines: { counterparty: string; column: string }[],
+    entity = "demo.example.eth",
+  ) =>
+    ({
+      entity,
+      perimeter: [
+        { account: SELLER, source: "subject" },
+        { account: TREASURY, source: "ensip28" },
+      ],
+      lines,
+    }) as unknown as Statement;
+  const good = [
+    line(TREASURY, "internal"),
+    line(TREASURY, "internal", "out"),
+    line("0.0.9300", "cost", "out"), // the HBAR that created DEMO_RELATED
+    line("0.0.9300", "related"),
+    line(BUYER, "external"),
+  ];
+
+  it("passes a consolidated demo statement", () => {
+    expect(entityChecks(statement(good), "demo.example.eth", roles).every((c) => c.ok)).toBe(true);
+  });
+
+  it("fails when the treasury is not consolidated or the related buyer reads as external", () => {
+    const bad = statement([
+      line(TREASURY, "related"),
+      line("0.0.9300", "external"),
+      line(BUYER, "external"),
+    ]);
+    const failed = entityChecks(bad, "demo.example.eth", roles)
+      .filter((c) => !c.ok)
+      .map((c) => c.label);
+    expect(failed).toEqual([
+      "DEMO_TREASURY ↔ DEMO_SELLER is internal",
+      "DEMO_RELATED is related (undeclared)",
+    ]);
+    expect(entityChecks(statement(good, "other.eth"), "demo.example.eth", roles)[0]?.ok).toBe(
+      false,
+    );
   });
 });

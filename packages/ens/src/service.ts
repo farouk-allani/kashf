@@ -18,6 +18,8 @@ export type EnsEntityServiceOptions = {
   hederaId: (evm: string) => Promise<string | null>;
   cacheSeconds: number;
   writer?: { privateKey: Hex; recordKey: string };
+  /** Without a writer: Kashf's ENS wallet and record key, to read the grant and the record only. */
+  reader?: { wallet: Address; recordKey: string };
   /** Unix seconds; default the clock. */
   now?: () => number;
 };
@@ -35,12 +37,13 @@ export function ensEntityService(o: EnsEntityServiceOptions): EnsEntityService {
   const relay = createPublicClient({ transport: http(o.hederaRpcUrl) });
   const account = o.writer ? privateKeyToAccount(o.writer.privateKey) : undefined;
   const recordKey = o.writer?.recordKey;
+  const kashf = account && recordKey ? { wallet: account.address, recordKey } : o.reader;
   const resolve = cachedEntities(
     {
       ens: ensReads({ client, universalResolver: o.universalResolver }),
       recordsChainId: sepolia.id,
       accounts: hederaAccounts({ chainId: o.accountsChainId, relay, hederaId: o.hederaId }),
-      ...(account && recordKey ? { kashf: { wallet: account.address, recordKey } } : {}),
+      ...(kashf ? { kashf } : {}),
       now: o.now ?? (() => Math.floor(Date.now() / 1000)),
     },
     o.cacheSeconds,
