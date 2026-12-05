@@ -352,6 +352,9 @@ importers:
       '@kashf/core':
         specifier: workspace:*
         version: link:../core
+      '@kashf/mirror':
+        specifier: workspace:*
+        version: link:../mirror
 
   packages/kashf-mcp: {}
 

@@ -13,6 +13,7 @@
   },
   "dependencies": {
     "@hiero-ledger/sdk": "2.90.1",
-    "@kashf/core": "workspace:*"
+    "@kashf/core": "workspace:*",
+    "@kashf/mirror": "workspace:*"
   }
 }
