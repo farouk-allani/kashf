@@ -3,7 +3,7 @@
 // the core loader. Prints links and counts only, never a key.
 import { hashscanAccount, hashscanTopic, hashscanTx } from "@kashf/core";
 import { ConfigError, loadConfigOrExit } from "@kashf/core/config";
-import { DailyCap, sdkSubmitter } from "@kashf/hcs";
+import { TopicCap, kashfMessagesOn, sdkSubmitter } from "@kashf/hcs";
 import { HubCache, MirrorClient, cacheTtl } from "@kashf/mirror";
 import { loadWorkerEnv, type WorkerEnv } from "./env.ts";
 import { LedgerState } from "./ledger.ts";
@@ -43,7 +43,14 @@ const client = new MirrorClient({
 const submitter = sdkSubmitter({ network: net, accountId: signer.accountId, key: signer.key });
 const ledger = new LedgerState(signer.accountId);
 const hubCache = new HubCache();
-const cap = new DailyCap(service.envelope.maxHcsMessagesPerDay);
+// ADR-007: one daily cap across the API and the worker, counted on both topics (T2.10).
+const cap = new TopicCap({
+  max: service.envelope.maxHcsMessagesPerDay,
+  count: kashfMessagesOn(client, {
+    topics: [signer.attestTopic, signer.ledgerTopic],
+    kashfAccount: signer.accountId,
+  }),
+});
 const log = (line: string) => console.log(`[worker] ${line}`);
 
 log(`Kashf's books for ${hashscanAccount(net, signer.accountId)} (${net})`);

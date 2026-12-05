@@ -47,7 +47,12 @@ export class Mirror {
           if (gt === "gt:0") return reply(400, { _status: { messages: [{ message: "bad" }] } });
           const after = gt ? Number(gt.slice(3)) : 0;
           const limit = Number(q.get("limit") ?? 100);
-          const all = (this.topics.get(topic[1] ?? "") ?? []).filter((m) => m.seq > after);
+          // `timestamp=gte:<seconds.nanos>`: messages at or after a consensus timestamp.
+          const since = q.get("timestamp");
+          const atOrAfter = (t: string) => !since || Number(t) >= Number(since.slice(4));
+          const all = (this.topics.get(topic[1] ?? "") ?? []).filter(
+            (m) => m.seq > after && atOrAfter(m.ts),
+          );
           const page = all.slice(0, limit);
           const last = page.at(-1);
           return reply(200, {
@@ -61,7 +66,7 @@ export class Mirror {
             links: {
               next:
                 all.length > limit && last
-                  ? `/api/v1/topics/${topic[1]}/messages?sequencenumber=gt:${last.seq}&limit=${limit}&order=asc`
+                  ? `/api/v1/topics/${topic[1]}/messages?${since ? `timestamp=${since}&` : ""}sequencenumber=gt:${last.seq}&limit=${limit}&order=asc`
                   : null,
             },
           });

@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { buildStatement, statementHash } from "@kashf/books";
 import { decodeMessage, utcDayBounds, type Daily, type Entry, type HcsMessage } from "@kashf/core";
-import { DailyCap } from "@kashf/hcs";
+import { TopicCap, kashfMessagesOn } from "@kashf/hcs";
 import { HubCache, gatherStatementInput } from "@kashf/mirror";
 import { Mirror, ts, type World } from "../../api/test/stubs.ts";
 import { LedgerState } from "../src/ledger.ts";
@@ -17,6 +17,7 @@ const BUYER_MAKER = "0.0.6900";
 const DUST = "0.0.6002";
 const USDC = "0.0.8001";
 const LEDGER = "0.0.5300";
+const ATTEST = "0.0.5200";
 const DEC3 = 1796256000; // 2026-12-03T00:00:00Z
 const DEC4 = DEC3 + 86_400;
 const DEC5 = DEC4 + 86_400;
@@ -74,7 +75,14 @@ function setup() {
   };
   const ledger = new LedgerState(KASHF);
   const hubCache = new HubCache();
-  const cap = new DailyCap(500, () => clock.ms);
+  // The cap counts KASHF's messages on both topics, read back through the mirror like in production.
+  const capOf = (max: number) =>
+    new TopicCap({
+      max,
+      now: () => clock.ms,
+      count: kashfMessagesOn(mirror.client(), { topics: [LEDGER, ATTEST], kashfAccount: KASHF }),
+    });
+  const cap = capOf(500);
   const options = (): PassOptions => ({
     client: mirror.client(),
     hubCache,
@@ -98,8 +106,10 @@ function setup() {
     });
   return {
     mirror,
+    w,
     clock,
     topic,
+    capOf,
     options,
     messages,
     failAfterSubmits: (n: number) => {
@@ -232,19 +242,30 @@ describe("runPass", () => {
     expect(k.topic.length).toBe(0);
   });
 
-  it("stops at the daily HCS cap, counting what today's ledger already holds", async () => {
+  it("stops at the daily HCS cap, counting what today's topics already hold", async () => {
     const k = setup();
     await runPass(k.options());
     const today = k.topic.length;
     k.clock.ms = (DEC5 + 3_600) * 1000;
     // A new day: yesterday's messages do not count; a cap of 0 stops the DAILY.
-    const capped = { ...k.options(), cap: new DailyCap(0, () => k.clock.ms) };
-    await expect(runPass(capped)).rejects.toThrow("daily HCS cap of 0");
+    await expect(runPass({ ...k.options(), cap: k.capOf(0) })).rejects.toThrow(
+      "daily HCS cap of 0",
+    );
     expect(k.topic.length).toBe(today);
-    // The same day after a restart: today's count is seeded from the ledger.
+    // Back on Dec 4 after a restart, with one new line to book and one ATTEST the API posted today:
+    // the read-back counts both topics, so a cap of today + 1 is already used up.
     k.clock.ms = (DEC4 + 50_000) * 1000;
-    const seeded = new DailyCap(today, () => k.clock.ms);
-    await runPass({ ...k.options(), cap: seeded, ledger: new LedgerState(KASHF) });
-    expect(seeded.remaining()).toBe(0);
+    k.w.tx({
+      payer: DUST,
+      at: DEC4 + 40_000,
+      hbar: [
+        [DUST, -1],
+        [KASHF, 1],
+      ],
+    });
+    k.mirror.post(ATTEST, KASHF, "{}", DEC4 + 45_000);
+    const restarted = { ...k.options(), cap: k.capOf(today + 1), ledger: new LedgerState(KASHF) };
+    await expect(runPass(restarted)).rejects.toThrow(`daily HCS cap of ${today + 1}`);
+    expect(k.topic.length).toBe(today);
   });
 });

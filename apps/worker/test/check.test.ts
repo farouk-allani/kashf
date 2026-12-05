@@ -5,7 +5,7 @@ import { Mirror, ts } from "../../api/test/stubs.ts";
 import { checkLedger, sumDailies } from "../src/check.ts";
 import { LedgerState } from "../src/ledger.ts";
 import { runPass } from "../src/run.ts";
-import { DailyCap } from "@kashf/hcs";
+import { TopicCap } from "@kashf/hcs";
 
 const KASHF = "0.0.5100";
 const OWNER = "0.0.5000";
@@ -87,7 +87,7 @@ describe("checkLedger", () => {
       params: PARAMS,
       requestBudget: 400,
       ledger: new LedgerState(KASHF),
-      cap: new DailyCap(500, () => at * 1000),
+      cap: new TopicCap({ max: 500, now: () => at * 1000, count: () => Promise.resolve(0) }),
       submit,
       nowMs: at * 1000,
       log: () => {},

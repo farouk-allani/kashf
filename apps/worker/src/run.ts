@@ -8,11 +8,10 @@ import {
   PERIOD_END_MARGIN_SECONDS,
   encodeMessage,
   isoToConsensus,
-  utcDay,
   type HcsMessage,
   type Network,
 } from "@kashf/core";
-import type { DailyCap, Submit } from "@kashf/hcs";
+import type { Submit, TopicCap } from "@kashf/hcs";
 import {
   UnknownAccount,
   accountInfo,
@@ -38,8 +37,11 @@ export type PassOptions = {
   requestBudget: number;
   /** Kept across passes: the cursor into kashf-ledger. */
   ledger: LedgerState;
-  /** The ADR-007 daily HCS cap. */
-  cap: DailyCap;
+  /**
+   * The ADR-007 daily HCS cap, counted on both Kashf topics (the API's ATTESTs included) and read
+   * back before slots, so it holds across restarts and across the API and the worker (T2.10).
+   */
+  cap: Pick<TopicCap, "take">;
   submit: Submit;
   nowMs: number;
   log: (line: string) => void;
@@ -59,8 +61,6 @@ const consensusAt = (ms: number) => isoToConsensus(new Date(ms).toISOString());
 
 export async function runPass(o: PassOptions): Promise<PassResult> {
   await o.ledger.refresh(o.client, o.ledgerTopic);
-  const today = utcDay(consensusAt(o.nowMs));
-  o.cap.seed(today, o.ledger.perDay.get(today) ?? 0);
 
   const info = await accountInfo(o.client, o.kashfAccount);
   if (!info?.created_timestamp) throw new UnknownAccount(o.kashfAccount);
@@ -72,7 +72,7 @@ export async function runPass(o: PassOptions): Promise<PassResult> {
   const result: PassResult = { posted: [], partialDays: [], skippedDays: 0 };
   const post = async (message: HcsMessage, day: string) => {
     const text = encodeMessage(message);
-    o.cap.take();
+    await o.cap.take();
     const txId = await o.submit(o.ledgerTopic, text);
     result.posted.push({ t: message.t, day, txId });
   };

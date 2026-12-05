@@ -47,7 +47,6 @@ describe("LedgerState", () => {
     expect([...s.entries]).toEqual([lineKey(entry)]);
     expect([...s.days]).toEqual(["2026-12-03"]);
     expect(s.ledgerTimestamps.has(`${T_DEC4 + 10}.000000005`)).toBe(true);
-    expect(Object.fromEntries(s.perDay)).toEqual({ "2026-12-03": 1, "2026-12-04": 2 });
     expect(s.lastSequence).toBe(3);
     expect(s.invalid).toBe(0);
   });

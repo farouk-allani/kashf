@@ -1,7 +1,6 @@
 // What kashf-ledger already holds, read back from the topic: the topic is the worker's cursor, so a
 // restart neither re-posts nor skips (skill hcs-ledger, idempotency). Only messages Kashf paid for
 // count (the payer of the submit must be KASHF); anything else is counted as invalid.
-import { utcDay } from "@kashf/core";
 import { readTopicMessages, type MirrorClient, type TopicRead } from "@kashf/mirror";
 import { lineKey } from "./messages.ts";
 
@@ -17,8 +16,6 @@ export class LedgerState {
    * otherwise every pass would post ENTRYs for the fees of the pass before it, without end.
    */
   readonly ledgerTimestamps = new Set<string>();
-  /** Kashf's messages per UTC day, to seed the ADR-007 daily cap after a restart. */
-  readonly perDay = new Map<string, number>();
   /** Messages that are not valid Kashf messages. */
   invalid = 0;
   /** The last sequence number read: the next read starts after it. */
@@ -37,8 +34,6 @@ export class LedgerState {
         continue;
       }
       this.ledgerTimestamps.add(m.consensusTimestamp);
-      const day = utcDay(m.consensusTimestamp);
-      this.perDay.set(day, (this.perDay.get(day) ?? 0) + 1);
       const msg = m.decoded.message;
       if (msg.t === "ENTRY") this.entries.add(lineKey(msg));
       else if (msg.t === "DAILY") this.days.add(msg.day);
