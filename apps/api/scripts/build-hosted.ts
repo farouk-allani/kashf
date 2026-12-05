@@ -1,7 +1,9 @@
 // Builds the API for a host as bundled Node code with every dependency inside, so only built files
 // leave the machine (no source, no .env). Two outputs:
-//   apps/api/dist/kashf-api/.vercel/output   Vercel prebuilt output (Build Output API v3): one
-//     function, deployed with `cd apps/api/dist/kashf-api && vercel deploy --prebuilt --prod`
+//   apps/api/dist/<project>/.vercel/output   Vercel prebuilt output (Build Output API v3): one
+//     function, deployed with `cd apps/api/dist/<project> && vercel deploy --prebuilt --prod`;
+//     `--project` names the Vercel project (default kashf-api, the testnet API; kashf-api-mainnet
+//     for mainnet), and each folder keeps its own link. The network comes from the project's settings.
 //   apps/api/dist/kashf-api-node             a long-running server (`npm start` = node server.mjs)
 //     for a warm host; with API_RUN_BOOKS=true it also keeps Kashf's own books (one service)
 // The host's environment settings hold the configuration (see .env.example); the bundles have none.
@@ -13,6 +15,12 @@ import { fileURLToPath } from "node:url";
 import { build } from "vite";
 
 const apiDir = join(dirname(fileURLToPath(import.meta.url)), "..");
+const i = process.argv.indexOf("--project");
+const project = i >= 0 ? (process.argv[i + 1] ?? "") : "kashf-api";
+if (!/^kashf-api(-[a-z0-9]+)*$/.test(project)) {
+  process.stderr.write(`--project must name a kashf-api Vercel project, not "${project}"\n`);
+  process.exit(1);
+}
 const json = (value: unknown) => `${JSON.stringify(value, null, 2)}\n`;
 
 async function bundle(entry: string, outDir: string, file: string): Promise<string> {
@@ -59,8 +67,8 @@ function guard(file: string, dir: string): void {
   );
 }
 
-// 1. Vercel. Keep dist/kashf-api/.vercel/project.json (the link to the project); rebuild the output.
-const output = join(apiDir, "dist", "kashf-api", ".vercel", "output");
+// 1. Vercel. Keep dist/<project>/.vercel/project.json (the link to the project); rebuild the output.
+const output = join(apiDir, "dist", project, ".vercel", "output");
 const funcDir = join(output, "functions", "api.func");
 rmSync(output, { recursive: true, force: true });
 mkdirSync(funcDir, { recursive: true });
