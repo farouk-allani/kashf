@@ -60,8 +60,29 @@ afterEach(async () => {
   close = undefined;
 });
 
-async function setup(o: { publish?: AttestPublisher } = {}) {
+/** The Bazaar example input (T2.15): the period of the default request. */
+const EXAMPLE = {
+  account: SUBJECT,
+  from: "2026-12-04T00:00:00Z",
+  to: "2026-12-04T12:00:00Z",
+  network: "testnet",
+} as const;
+
+async function setup(
+  o: { publish?: AttestPublisher; example?: typeof EXAMPLE; busy?: boolean } = {},
+) {
   const m = world();
+  // 120 more transactions in the period: the price goes past the base (0.10 + 1 × 0.02).
+  for (let i = 0; o.busy && i < 120; i++) {
+    m.world.tx({
+      payer: SUBJECT,
+      at: T0 + 1000 + i,
+      hbar: [
+        [SUBJECT, -1],
+        [CHILD, 1],
+      ],
+    });
+  }
   const client = m.client();
   const f = new StandInFacilitator();
   const published: Attest[] = [];
@@ -93,6 +114,7 @@ async function setup(o: { publish?: AttestPublisher } = {}) {
       acceptHbar: true,
       params: PARAMS,
       requestBudget: 400,
+      ...(o.example ? { example: o.example } : {}),
       webUrl: "https://kashf.test",
       log: (l) => logs.push(l),
       now: () => NOW_MS,
@@ -126,8 +148,17 @@ async function setup(o: { publish?: AttestPublisher } = {}) {
         ...body,
       }),
     });
-  return { m, client, f, published, logs, onTopic, post };
+  const postRaw = (pay: typeof fetch, body: unknown) =>
+    pay(`${s.url}/v1/statement`, {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify(body),
+    });
+  return { m, client, f, published, logs, onTopic, post, postRaw };
 }
+
+const amountOf = (r: Response) =>
+  decodePaymentRequiredHeader(r.headers.get("payment-required") ?? "").accepts.map((a) => a.amount);
 
 describe("POST /v1/statement", () => {
   it("asks for payment with the metered price, in testnet USDC only", async () => {
@@ -252,6 +283,39 @@ describe("POST /v1/statement", () => {
       expect(r.status).toBe(200);
       expect(f.settled).toHaveLength(2);
       expect(logs.some((l) => l.includes("rebuilds to another hash"))).toBe(true);
+    });
+  });
+
+  describe("an empty {} body (T2.15: a marketplace asks for the price with {})", () => {
+    it("is quoted as the example input, so the price signed is the price of the test buy", async () => {
+      const { postRaw } = await setup({ example: EXAMPLE, busy: true });
+      const empty = await postRaw(fetch, {});
+      expect(empty.status).toBe(402);
+      const example = await postRaw(fetch, EXAMPLE);
+      expect(amountOf(empty)).toEqual(["120000"]);
+      expect(amountOf(empty)).toEqual(amountOf(example));
+    });
+
+    it("is a 400 when no example input is set", async () => {
+      const { postRaw } = await setup();
+      const r = await postRaw(fetch, {});
+      expect(r.status).toBe(400);
+      expect(ErrorBody.parse(await r.json()).error).toBe("bad_request");
+    });
+
+    it("is refused with 400 when paid, before anything is settled: the paid call names its account", async () => {
+      const { f, published, postRaw } = await setup({ example: EXAMPLE });
+      const r = await postRaw(payingFetch(SUBJECT), {});
+      expect(r.status).toBe(400);
+      expect(ErrorBody.parse(await r.json()).message).toContain("Nothing was charged.");
+      expect(f.settled).toHaveLength(0);
+      expect(published).toHaveLength(0);
+    });
+
+    it("is not the example when it has any field: a partial body is checked as usual", async () => {
+      const { postRaw } = await setup({ example: EXAMPLE });
+      const r = await postRaw(fetch, { account: SUBJECT });
+      expect(r.status).toBe(400);
     });
   });
 

@@ -149,6 +149,7 @@ export async function composeApi(
       acceptHbar: service.price.acceptHbarMainnet,
       params: { ...cfg.books, facilitatorFeePayers: cfg.facilitatorFeePayers },
       requestBudget: cfg.mirror.requestBudget,
+      ...(env.marketExample ? { example: { ...env.marketExample, network: cfg.network } } : {}),
       publish: attestPublisher({
         topicId: signer.attestTopic,
         cap,

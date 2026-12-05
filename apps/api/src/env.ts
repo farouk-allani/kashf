@@ -1,9 +1,16 @@
 // The API's own environment, on top of @kashf/core/config (network, signer, prices, caps). Like the
 // core loader: no defaults in code, one line per problem, never a value in a message.
 import { z } from "zod";
+import { AccountId, compareTimestamps, isoToConsensus } from "@kashf/core";
 import { ConfigError } from "@kashf/core/config";
 
 const text = z.string().trim().min(1, { error: "is empty", abort: true });
+const optional = z
+  .string()
+  .trim()
+  .optional()
+  .transform((v) => v || undefined);
+const MARKET = ["H402_TEST_BUYER", "H402_EXAMPLE_FROM", "H402_EXAMPLE_TO"] as const;
 
 const ApiEnvSchema = z.object({
   /** The public page (apps/web): every statement links to it. */
@@ -39,6 +46,13 @@ const ApiEnvSchema = z.object({
     .trim()
     .optional()
     .refine((v) => !v || /^[0-9]+$/.test(v), "must be a whole number"),
+  /**
+   * Optional, all three or none (T2.15): the h402 marketplace's test buyer and a fixed past period.
+   * Together they are the Bazaar example input; an empty `{}` body is quoted as it.
+   */
+  H402_TEST_BUYER: optional.pipe(AccountId.optional()),
+  H402_EXAMPLE_FROM: optional,
+  H402_EXAMPLE_TO: optional,
 });
 
 export type ApiEnv = {
@@ -48,7 +62,40 @@ export type ApiEnv = {
   runBooks: boolean;
   cronSecret: string | undefined;
   port: number | undefined;
+  /** The marketplace example input's account and period (ISO, as the example shows them). */
+  marketExample: { account: string; from: string; to: string } | undefined;
 };
+
+/** All three H402_* names or none; the period must be two date-times in order. */
+function marketExampleOf(d: {
+  H402_TEST_BUYER?: string | undefined;
+  H402_EXAMPLE_FROM?: string | undefined;
+  H402_EXAMPLE_TO?: string | undefined;
+}): { problems: string[]; example?: ApiEnv["marketExample"] } {
+  const missing = MARKET.filter((n) => !d[n]);
+  if (missing.length === MARKET.length) return { problems: [] };
+  if (missing.length) {
+    return { problems: [`${missing.join(", ")}: set all three H402_* names, or none`] };
+  }
+  const [account = "", from = "", to = ""] = MARKET.map((n) => d[n] ?? "");
+  const consensus = (v: string) => {
+    try {
+      return isoToConsensus(v);
+    } catch {
+      return undefined;
+    }
+  };
+  const f = consensus(from);
+  const t = consensus(to);
+  if (!f || !t) {
+    const bad = [...(f ? [] : ["H402_EXAMPLE_FROM"]), ...(t ? [] : ["H402_EXAMPLE_TO"])];
+    return { problems: bad.map((n) => `${n}: must be an ISO date-time with a zone`) };
+  }
+  if (compareTimestamps(f, t) >= 0) {
+    return { problems: ["H402_EXAMPLE_TO: must be after H402_EXAMPLE_FROM"] };
+  }
+  return { problems: [], example: { account, from, to } };
+}
 
 export function loadApiEnv(env: Record<string, string | undefined>): ApiEnv {
   const r = ApiEnvSchema.safeParse(env);
@@ -62,6 +109,8 @@ export function loadApiEnv(env: Record<string, string | undefined>): ApiEnv {
       }),
     );
   }
+  const market = marketExampleOf(r.data);
+  if (market.problems.length) throw new ConfigError(market.problems);
   return {
     webPublicUrl: r.data.WEB_PUBLIC_URL.replace(/\/+$/, ""),
     trustProxy: r.data.API_TRUST_PROXY,
@@ -69,5 +118,6 @@ export function loadApiEnv(env: Record<string, string | undefined>): ApiEnv {
     runBooks: r.data.API_RUN_BOOKS === "true",
     cronSecret: r.data.CRON_SECRET || undefined,
     port: r.data.PORT ? Number(r.data.PORT) : undefined,
+    marketExample: market.example,
   };
 }

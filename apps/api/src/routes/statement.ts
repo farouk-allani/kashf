@@ -4,6 +4,8 @@
 // and the statement built. After settle: ATTEST on kashf-attestations, then the reply with its links.
 // A paid retry (ADR-028): if the payer's ATTEST for the same request is under 10 minutes old, the
 // statement it attests is rebuilt and returned, and the new payment is never settled.
+// An empty `{}` body is how a marketplace asks for the price (h402, T2.15): when an example input is
+// set, `{}` is quoted as that input, so the price its test buyer signs is the price of the test buy.
 import { buildStatement, statementHash } from "@kashf/books";
 import {
   SdkTxId,
@@ -51,6 +53,8 @@ export type StatementRouteOptions = {
     facilitatorFeePayers: string[];
   };
   requestBudget: number;
+  /** The Bazaar example input (H402_TEST_BUYER and its period, T2.15): `{}` is quoted as it. */
+  example?: { account: string; from: string; to: string; network: Network };
   publish: AttestPublisher;
   /** Kashf's ATTESTs on kashf-attestations: a paid retry is answered from them (ADR-028). */
   attestations: AttestationIndex;
@@ -69,8 +73,18 @@ function refusal(status: number, code: Refusal["code"], message: string): { refu
   return { refuse: { status, code, message } };
 }
 
+/** `{}`: a JSON object with no field at all. */
+function isEmptyObject(body: unknown): boolean {
+  return (
+    typeof body === "object" && body !== null && !Array.isArray(body) && !Object.keys(body).length
+  );
+}
+
 export function statementRoutes(router: Router, o: StatementRouteOptions): void {
   const now = o.now ?? (() => Date.now());
+  /** The request a body stands for: `{}` is the example input, when one is set. */
+  const requestOf = (body: unknown): unknown =>
+    o.example && isEmptyObject(body) ? o.example : body;
   const pageLink = (subject: string) =>
     // The page opens on its default network: name ours, so a testnet statement shows there.
     `${o.webUrl}/?net=${o.network}&account=${encodeURIComponent(subject)}`;
@@ -116,7 +130,7 @@ export function statementRoutes(router: Router, o: StatementRouteOptions): void 
   };
 
   const quoteOf = async (body: unknown): Promise<Quote> => {
-    const q = await o.quoter.quote(StatementRequest.parse(body));
+    const q = await o.quoter.quote(StatementRequest.parse(requestOf(body)));
     if ("refused" in q) throw new Error(q.message);
     return q;
   };
@@ -158,7 +172,7 @@ export function statementRoutes(router: Router, o: StatementRouteOptions): void 
   /** Everything that can be refused for free is refused here, before a 402 is ever issued. */
   const gate: RequestHandler = (req, res, next) => {
     const run = async () => {
-      const r = StatementRequest.safeParse(req.body);
+      const r = StatementRequest.safeParse(requestOf(req.body));
       if (!r.success) return sendError(res, 400, "bad_request", firstIssue(r.error.issues));
       if (r.data.ens !== undefined) {
         return sendError(
@@ -198,6 +212,14 @@ export function statementRoutes(router: Router, o: StatementRouteOptions): void 
 
   const paid = paidRoute<Ready>(server, {
     prepare: async (req, payment) => {
+      if (isEmptyObject(req.body)) {
+        return refusal(
+          400,
+          "bad_request",
+          "An empty body only asks for the price of the example. Pay with the request itself " +
+            "(account, from, to, network). Nothing was charged.",
+        );
+      }
       const facts = paymentFacts(payment);
       if ("error" in facts) return refusal(400, "bad_request", facts.error);
       const ask = StatementRequest.parse(req.body);

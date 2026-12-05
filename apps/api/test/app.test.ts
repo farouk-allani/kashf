@@ -99,6 +99,50 @@ describe("loadApiEnv: hosting Kashf's own books (optional)", () => {
   });
 });
 
+describe("loadApiEnv: the marketplace example input (optional, T2.15)", () => {
+  const base = {
+    WEB_PUBLIC_URL: "https://kashf.example",
+    API_TRUST_PROXY: "1",
+    API_MAINNET_APPROVED: "false",
+  };
+  const example = {
+    H402_TEST_BUYER: "0.0.6400",
+    H402_EXAMPLE_FROM: "2026-12-04T00:00:00Z",
+    H402_EXAMPLE_TO: "2026-12-05T00:00:00Z",
+  };
+  it("reads the test buyer and its fixed period", () => {
+    expect(loadApiEnv({ ...base, ...example }).marketExample).toEqual({
+      account: "0.0.6400",
+      from: "2026-12-04T00:00:00Z",
+      to: "2026-12-05T00:00:00Z",
+    });
+  });
+  it("is off when the names are absent or empty", () => {
+    expect(loadApiEnv(base).marketExample).toBeUndefined();
+    const empty = { H402_TEST_BUYER: "", H402_EXAMPLE_FROM: "", H402_EXAMPLE_TO: "" };
+    expect(loadApiEnv({ ...base, ...empty }).marketExample).toBeUndefined();
+  });
+  it("needs all three, a real account and a period in order", () => {
+    const problems = (env: Record<string, string>) => {
+      try {
+        loadApiEnv({ ...base, ...env });
+      } catch (e) {
+        return (e as ConfigError).problems;
+      }
+      return [];
+    };
+    expect(problems({ H402_TEST_BUYER: "0.0.6400" })).toEqual([
+      "H402_EXAMPLE_FROM, H402_EXAMPLE_TO: set all three H402_* names, or none",
+    ]);
+    expect(problems({ ...example, H402_TEST_BUYER: "buyer" })).toEqual([
+      "H402_TEST_BUYER: expected shard.realm.num",
+    ]);
+    expect(problems({ ...example, H402_EXAMPLE_TO: "2026-12-03T00:00:00Z" })).toEqual([
+      "H402_EXAMPLE_TO: must be after H402_EXAMPLE_FROM",
+    ]);
+  });
+});
+
 describe("loadApiEnv", () => {
   it("reads the page URL, the proxy count and the mainnet approval", () => {
     const env = { WEB_PUBLIC_URL: "https://kashf.example/", API_TRUST_PROXY: "1" };
@@ -109,6 +153,7 @@ describe("loadApiEnv", () => {
       runBooks: false,
       cronSecret: undefined,
       port: undefined,
+      marketExample: undefined,
     });
     expect(loadApiEnv({ ...env, API_MAINNET_APPROVED: "true" }).mainnetApproved).toBe(true);
   });
