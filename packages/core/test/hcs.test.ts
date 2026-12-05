@@ -72,6 +72,7 @@ const worstDaily: Daily = {
   totals: { HBAR: dailyTotals(), [MAX_ID]: dailyTotals(), [TOKEN_2]: dailyTotals() },
   customers: 999999999,
   hash: HASH,
+  method: "kashf-2",
 };
 
 const worstPolicy: Policy = {
@@ -146,6 +147,18 @@ describe("decoding", () => {
     const m = { ...worstPolicy, reason: "runway under 7 days ✓ كشف" };
     const base64 = Buffer.from(encodeMessage(m), "utf8").toString("base64");
     expect(decodeMirrorMessage(base64)).toEqual({ ok: true, message: m });
+  });
+
+  it("reads ATTESTs of both methods and refuses an unknown one (ADR-027)", () => {
+    const of = (method: string) => decodeMessage(JSON.stringify({ ...worstAttest(), method }));
+    expect(of("kashf-1").ok).toBe(true);
+    expect(of("kashf-2").ok).toBe(true);
+    expect(of("kashf-3").ok).toBe(false);
+  });
+
+  it("reads a DAILY posted before kashf-2, which names no method", () => {
+    const { method: _, ...old } = worstDaily;
+    expect(decodeMessage(JSON.stringify(old))).toEqual({ ok: true, message: old });
   });
 
   it("reports, never throws, on bad input", () => {

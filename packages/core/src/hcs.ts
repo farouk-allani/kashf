@@ -14,7 +14,7 @@ import {
   Sha256Hex,
   compareStrings,
 } from "./ids.ts";
-import { Column, Direction, EntityName, LineKind, METHOD } from "./statement.ts";
+import { Column, Direction, EntityName, LineKind, Method } from "./statement.ts";
 import { Amount, HBAR, PositiveAmount } from "./units.ts";
 
 export const MAX_MESSAGE_BYTES = 1000;
@@ -56,7 +56,7 @@ export const Attest = z.strictObject({
   from: ConsensusTimestamp,
   to: ConsensusTimestamp,
   asOf: ConsensusTimestamp,
-  method: z.literal(METHOD),
+  method: Method,
   /** External revenue, related receipts and costs per asset. */
   ext: AssetAmounts,
   rel: AssetAmounts,
@@ -109,6 +109,8 @@ export const Daily = z.strictObject({
   customers: z.number().int().nonnegative(),
   /** statementHash of Kashf's own statement for that day. */
   hash: Sha256Hex,
+  /** The rules that statement was built with; absent on DAILYs posted before kashf-2 (ADR-027). */
+  method: Method.optional(),
 });
 export type Daily = z.infer<typeof Daily>;
 

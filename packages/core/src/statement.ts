@@ -15,7 +15,14 @@ import {
 import { Amount, PositiveAmount } from "./units.ts";
 
 export const STATEMENT_VERSION = 1;
-export const METHOD = "kashf-1";
+/**
+ * The rules a statement was built with. kashf-1: lineage, shared key, funding. kashf-2: kashf-1 and
+ * the round trip (ADR-027). New statements use METHOD; a published one is rebuilt with its own.
+ */
+export const METHODS = ["kashf-1", "kashf-2"] as const;
+export const Method = z.enum(METHODS);
+export type Method = z.infer<typeof Method>;
+export const METHOD: Method = "kashf-2";
 
 /** The limit every statement carries (SPEC honesty rules). */
 export const NO_LINK_LIMIT = "No link found within 3 hops is not proof of independence.";
@@ -141,7 +148,7 @@ function isSorted<T>(items: readonly T[], compare: (a: T, b: T) => number, stric
 export const Statement = z
   .strictObject({
     v: z.literal(STATEMENT_VERSION),
-    method: z.literal(METHOD),
+    method: Method,
     subject: AccountId,
     network: Network,
     entity: EntityName.optional(),
