@@ -61,6 +61,9 @@ const text = await res.text();
 console.log(`[pay] HTTP ${res.status} in ${Date.now() - started} ms`);
 const settled = res.headers.get("PAYMENT-RESPONSE");
 if (settled) console.log(`[pay] settled: ${JSON.stringify(decodePaymentResponseHeader(settled))}`);
+// A paid retry (ADR-028): the earlier statement comes back and this payment is never settled.
+const already = res.headers.get("Kashf-Already-Paid");
+if (already) console.log(`[pay] already paid by ${already}: this payment was not settled`);
 if (res.status !== 200) {
   console.log(`[pay] ${text}`);
 } else {
