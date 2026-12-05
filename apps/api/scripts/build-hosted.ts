@@ -80,8 +80,10 @@ writeFileSync(
     handler: "index.mjs",
     launcherType: "Nodejs",
     shouldAddHelpers: false,
-    // A paid statement takes about 10 s (mirror facts, settlement, ATTEST); x402 waits up to 180 s.
-    maxDuration: 60,
+    // A paid statement usually takes 10-20 s, but cold mainnet mirror pages for an old creator's
+    // history took 70 s on Dec 5 (504 at 60 s, nothing charged). The buyer's signed transfer stays
+    // valid about 120 s (SDK default), so give the function room to finish inside that window.
+    maxDuration: 300,
   }),
 );
 writeFileSync(join(funcDir, "package.json"), json({ type: "module" }));
