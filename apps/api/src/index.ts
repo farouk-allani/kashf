@@ -22,9 +22,10 @@ try {
   throw err;
 }
 const { config: cfg, signer, service, cap } = api;
+const port = api.env.port ?? service.api.port; // a host's PORT wins over API_PORT
 
-const server = api.app.listen(service.api.port, () => {
-  console.log(`Kashf API on http://localhost:${service.api.port} · Hedera ${cfg.network}`);
+const server = api.app.listen(port, () => {
+  console.log(`Kashf API on http://localhost:${port} · Hedera ${cfg.network}`);
   console.log(`  paid to ${hashscanAccount(cfg.network, signer.accountId)} (${cfg.network})`);
   console.log(`  ATTEST on ${hashscanTopic(cfg.network, signer.attestTopic)} (${cfg.network})`);
   console.log(

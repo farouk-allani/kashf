@@ -33,6 +33,12 @@ const ApiEnvSchema = z.object({
     .trim()
     .optional()
     .refine((v) => !v || v.length >= 32, "must be at least 32 characters"),
+  /** Optional: the port a long-running host tells the process to listen on (wins over API_PORT). */
+  PORT: z
+    .string()
+    .trim()
+    .optional()
+    .refine((v) => !v || /^[0-9]+$/.test(v), "must be a whole number"),
 });
 
 export type ApiEnv = {
@@ -41,6 +47,7 @@ export type ApiEnv = {
   mainnetApproved: boolean;
   runBooks: boolean;
   cronSecret: string | undefined;
+  port: number | undefined;
 };
 
 export function loadApiEnv(env: Record<string, string | undefined>): ApiEnv {
@@ -61,5 +68,6 @@ export function loadApiEnv(env: Record<string, string | undefined>): ApiEnv {
     mainnetApproved: r.data.API_MAINNET_APPROVED === "true",
     runBooks: r.data.API_RUN_BOOKS === "true",
     cronSecret: r.data.CRON_SECRET || undefined,
+    port: r.data.PORT ? Number(r.data.PORT) : undefined,
   };
 }

@@ -77,6 +77,11 @@ describe("loadApiEnv: hosting Kashf's own books (optional)", () => {
       cronSecret: undefined,
     });
   });
+  it("lets a host's PORT win over API_PORT", () => {
+    expect(loadApiEnv(base).port).toBeUndefined();
+    expect(loadApiEnv({ ...base, PORT: "10000" }).port).toBe(10000);
+    expect(() => loadApiEnv({ ...base, PORT: "ten" })).toThrow("PORT: must be a whole number");
+  });
   it("reads API_RUN_BOOKS and a long CRON_SECRET, and refuses a short one by name only", () => {
     const secret = "s".repeat(40);
     expect(loadApiEnv({ ...base, API_RUN_BOOKS: "true", CRON_SECRET: secret })).toMatchObject({
@@ -103,6 +108,7 @@ describe("loadApiEnv", () => {
       mainnetApproved: false,
       runBooks: false,
       cronSecret: undefined,
+      port: undefined,
     });
     expect(loadApiEnv({ ...env, API_MAINNET_APPROVED: "true" }).mainnetApproved).toBe(true);
   });
