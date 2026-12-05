@@ -14,10 +14,13 @@ export default defineConfig(({ mode }) => {
   // the bundle (public-env.ts).
   const example = `${repoRoot}.env.example`;
   const defaults = existsSync(example) ? parseEnv(readFileSync(example, "utf8")) : {};
+  // An empty value means unset (as in pickPublicEnv), so it never hides the layer below it.
+  const set = (o: Record<string, string | undefined>) =>
+    Object.fromEntries(Object.entries(o).filter(([, v]) => v?.trim()));
   const env: Record<string, string | undefined> = {
-    ...defaults,
-    ...loadEnv(mode, repoRoot, ""),
-    ...process.env,
+    ...set(defaults),
+    ...set(loadEnv(mode, repoRoot, "")),
+    ...set(process.env),
   };
   // The one text key Kashf writes on an entity's name: public, but its setting's name says KEY.
   env.ENS_KASHF_RECORD ??= env.ENS_RECORD_KEY;
