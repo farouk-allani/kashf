@@ -1,11 +1,5 @@
 import { execFileSync } from "node:child_process";
-
-/**
- * ADR-004: Kashf speaks accounting. These words never appear in the UI, the API, HCS messages,
- * the README or the video. Kashf puts payments in columns; it accuses no one.
- */
-const BANNED_WORDS =
-  /\b(trust ?scores?|reputations?|reputational|ratings?|credit ?scores?|fraud\w*|fakes?|faked|faking|cheat\w*|guilty|wash ?trad\w*)\b/gi;
+import { bannedWordsIn } from "../../packages/note/lexicon.ts";
 
 /** Hedera entity IDs (0.0.N), EVM addresses and ENS names belong in config, never in code. */
 const HARD_CODED_IDS: [kind: string, pattern: RegExp][] = [
@@ -16,19 +10,9 @@ const HARD_CODED_IDS: [kind: string, pattern: RegExp][] = [
 
 export type Hit = { line: number; kind: string; value: string };
 
-/** Splits camelCase and snake_case so `isFake` and `TRUST_SCORE` read as words. */
-function asWords(line: string): string {
-  return line.replace(/([a-z0-9])([A-Z])/g, "$1 $2").replace(/[_-]/g, " ");
-}
-
+/** ADR-004's words (the list is in packages/note/lexicon.ts, shared with the note guard). */
 export function findBannedWords(text: string): Hit[] {
-  return text.split("\n").flatMap((line, i) =>
-    [...asWords(line).matchAll(BANNED_WORDS)].map((m) => ({
-      line: i + 1,
-      kind: "banned word",
-      value: m[0],
-    })),
-  );
+  return bannedWordsIn(text).map((h) => ({ ...h, kind: "banned word" }));
 }
 
 export function findHardCodedIds(text: string): Hit[] {
