@@ -229,6 +229,9 @@ importers:
       '@kashf/mirror':
         specifier: workspace:*
         version: link:../../packages/mirror
+      '@kashf/note':
+        specifier: workspace:*
+        version: link:../../packages/note
       '@kashf/worker':
         specifier: workspace:*
         version: link:../worker

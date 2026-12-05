@@ -43,6 +43,7 @@ import { z } from "zod";
 import type { RequestHandler, Router } from "express";
 import type { AttestationIndex, StoredAttest } from "../attestations.ts";
 import { firstIssue, sendError } from "../http.ts";
+import type { NoteResult } from "@kashf/note";
 import { amountsInWords, templateNote } from "../note.ts";
 import { paidRoute, type Answer, type Refusal } from "../paid.ts";
 import { paymentFacts } from "../payment.ts";
@@ -93,6 +94,11 @@ export type StatementRouteOptions = {
   /** The public page (WEB_PUBLIC_URL). */
   webUrl: string;
   entities?: EntityRouteOptions;
+  /**
+   * The examiner's note for a paid statement (T2.9, ADR-014): one inference bought from the ADR-008
+   * supplier, guarded, or `template`. Absent: the template. Never changes the statement or its hash.
+   */
+  writeNote?: (statement: Statement, template: string) => Promise<NoteResult>;
   log: (line: string) => void;
   now?: () => number;
 };
@@ -159,6 +165,7 @@ export function statementRoutes(router: Router, o: StatementRouteOptions): void 
       statement,
       hash,
       note: templateNote(statement, o.usdcTokenId),
+      noteSource: "template",
       attest: a,
       links: {
         settlement: hashscanTx(o.network, a.payTx),
@@ -427,6 +434,15 @@ export function statementRoutes(router: Router, o: StatementRouteOptions): void 
         payTx,
         usdcTokenId: o.usdcTokenId,
       });
+      // The note is bought while the ATTEST is published: it never delays or changes either.
+      const template = templateNote(ready.statement, o.usdcTokenId);
+      const notePromise: Promise<NoteResult> = o.writeNote
+        ? o.writeNote(ready.statement, template).catch((err: unknown) => ({
+            note: template,
+            source: "template" as const,
+            reason: (err as Error).message,
+          }))
+        : Promise.resolve({ note: template, source: "template" as const });
       let attestLink: string | null = null;
       try {
         const { txId } = await o.publish(attest);
@@ -436,16 +452,28 @@ export function statementRoutes(router: Router, o: StatementRouteOptions): void 
         o.log(`ATTEST not published for ${payTx}: ${(err as Error).message}`);
       }
       const ensRecord = ready.entity ? await writeRecord(ready, attestLink) : undefined;
+      const note = await notePromise;
+      const bought = note.purchase?.tx;
+      const noteLink =
+        bought && SdkTxId.safeParse(bought).success ? hashscanTx(o.network, bought) : undefined;
+      if (note.purchase) {
+        o.log(
+          `note inference bought: ${note.purchase.amount} to ${note.purchase.payTo} (${bought ?? "no settlement id"})`,
+        );
+      }
+      if (note.reason) o.log(`note: template (${note.reason})`);
       const body: StatementResponse = {
         statement: ready.statement,
         hash: ready.hash,
-        note: templateNote(ready.statement, o.usdcTokenId),
+        note: note.note,
+        noteSource: note.source,
         attest: attestLink ? attest : null,
         links: {
           settlement: hashscanTx(o.network, payTx),
           attest: attestLink,
           page: pageLink(ready.statement.subject),
           ...(ensRecord === undefined ? {} : { ensRecord }),
+          ...(noteLink ? { note: noteLink } : {}),
         },
       };
       return StatementResponse.parse(body);

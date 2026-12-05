@@ -20,6 +20,7 @@
     "@kashf/ens": "workspace:*",
     "@kashf/hcs": "workspace:*",
     "@kashf/mirror": "workspace:*",
+    "@kashf/note": "workspace:*",
     "@kashf/worker": "workspace:*",
     "@x402/core": "2.32.0",
     "@x402/express": "2.32.0",

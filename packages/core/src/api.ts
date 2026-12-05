@@ -86,6 +86,8 @@ export const StatementLinks = z.strictObject({
    * (null when the name gave no grant or the write could not be sent; it never delays the reply).
    */
   ensRecord: z.url().nullable().optional(),
+  /** The x402 purchase of the note's inference from Kashf's supplier (ADR-008), when one was paid. */
+  note: z.url().optional(),
 });
 
 export const StatementResponse = z.strictObject({
@@ -93,6 +95,8 @@ export const StatementResponse = z.strictObject({
   hash: Sha256Hex,
   /** Plain-words note; not part of the hash. */
   note: z.string(),
+  /** Where the note came from (ADR-014): bought from the supplier and guarded, or the template. */
+  noteSource: z.enum(["inference", "template"]).optional(),
   attest: Attest.nullable(),
   links: StatementLinks,
 });

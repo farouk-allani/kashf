@@ -8,7 +8,8 @@ import { ExactHederaScheme } from "@x402/hedera/exact/server";
 import { loadConfig, type Config, type Signer } from "@kashf/core/config";
 import { ensEntityService } from "@kashf/ens";
 import { TopicCap, kashfMessagesOn, sdkSubmitter, type Submit } from "@kashf/hcs";
-import { HubCache, MirrorClient, cacheTtl } from "@kashf/mirror";
+import { accountInfo, HubCache, MirrorClient, cacheTtl } from "@kashf/mirror";
+import { CustomerLedger, SpendReader, writeNote, x402NoteBuyer } from "@kashf/note";
 import { loadWorkerEnv } from "@kashf/worker/books";
 import type { Express } from "express";
 import { createApp } from "./app.ts";
@@ -138,6 +139,48 @@ export async function composeApi(
         (entities.wallet ? `written by ${entities.wallet}` : "not written (no ENS wallet)"),
     );
   }
+  // The examiner's note (T2.9): bought from the ADR-008 supplier only when one is configured AND
+  // allowlisted for this network (mainnet's list stays empty until Farouk's yes, ADR-007).
+  const supplier = service.supplier;
+  const allowlist = service.envelope.supplierAllowlist;
+  const noteBuyer =
+    supplier && allowlist.length
+      ? x402NoteBuyer({
+          url: supplier.url,
+          model: supplier.model,
+          envelope: {
+            network: cfg.network === "mainnet" ? "hedera:mainnet" : "hedera:testnet",
+            usdcTokenId: cfg.usdcTokenId,
+            allowlist,
+            maxPrice: service.envelope.maxInputPrice,
+            maxPerDay: service.envelope.maxInputSpendPerDay,
+            minBalanceTinybar: service.envelope.minBalanceTinybar,
+            noteMinBalance: service.policy.noteMinBalance,
+          },
+          kashf: { accountId: signer.accountId, key: signer.key },
+          spend: new SpendReader({
+            client,
+            kashf: signer.accountId,
+            usdcTokenId: cfg.usdcTokenId,
+            suppliers: allowlist,
+          }),
+          customers: new CustomerLedger({
+            client,
+            kashfAccount: signer.accountId,
+            createdTimestamp: async () => {
+              const at = (await accountInfo(client, signer.accountId))?.created_timestamp;
+              if (!at) throw new Error("Kashf's creation time could not be read");
+              return at;
+            },
+          }),
+        })
+      : undefined;
+  log(
+    noteBuyer
+      ? `notes: inference bought over x402 from ${supplier?.url} (${supplier?.model}), ` +
+          `${allowlist.length} allowlisted supplier account(s)`
+      : "notes: template only (no supplier configured or allowlisted on this network)",
+  );
   const runner = booksEnv
     ? booksRunner({
         client,
@@ -183,6 +226,12 @@ export async function composeApi(
       attestations: index,
       webUrl: env.webPublicUrl,
       ...(entities ? { entities } : {}),
+      ...(noteBuyer
+        ? {
+            writeNote: (statement, template) =>
+              writeNote(statement, { usdcTokenId: cfg.usdcTokenId, template, buyer: noteBuyer }),
+          }
+        : {}),
       log,
     },
   });

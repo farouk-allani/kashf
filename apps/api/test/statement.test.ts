@@ -10,7 +10,11 @@ import { createApp } from "../src/app.ts";
 import { AttestationIndex } from "../src/attestations.ts";
 import { Quoter } from "../src/quote.ts";
 import { parseKashfRecord, type Entity } from "@kashf/ens";
-import type { AttestPublisher, EntityRouteOptions } from "../src/routes/statement.ts";
+import type {
+  AttestPublisher,
+  EntityRouteOptions,
+  StatementRouteOptions,
+} from "../src/routes/statement.ts";
 import { StandInFacilitator, payingFetch, resourceServer } from "./facilitator.ts";
 import { FEE_PAYER } from "./hedera-tx.ts";
 import { serve } from "./serve.ts";
@@ -78,6 +82,7 @@ async function setup(
     example?: typeof EXAMPLE;
     busy?: boolean;
     entities?: EntityRouteOptions;
+    writeNote?: StatementRouteOptions["writeNote"];
   } = {},
 ) {
   const m = world();
@@ -137,6 +142,7 @@ async function setup(
       requestBudget: 400,
       ...(o.example ? { example: o.example } : {}),
       ...(o.entities ? { entities: o.entities } : {}),
+      ...(o.writeNote ? { writeNote: o.writeNote } : {}),
       webUrl: "https://kashf.test",
       log: (l) => logs.push(l),
       now: () => NOW_MS,
@@ -410,6 +416,50 @@ describe("POST /v1/statement", () => {
     expect(body.attest).toBeNull();
     expect(body.links.attest).toBeNull();
     expect(logs.some((l) => l.includes("HCS down"))).toBe(true);
+  });
+
+  it("returns the bought note and links its purchase, with the statement and hash unchanged (T2.9)", async () => {
+    const seen: string[] = [];
+    const { post } = await setup({
+      writeNote: (statement, template) => {
+        seen.push(template);
+        return Promise.resolve({
+          note: "External revenue was 0.25 USDC from 1 customer.",
+          source: "inference",
+          purchase: {
+            tx: `${FEE_PAYER}@${T0 + 90_001}.000000002`,
+            amount: "3000",
+            payTo: STRANGER,
+            model: "maker/model-1",
+          },
+        });
+      },
+    });
+    const body = StatementResponse.parse(await (await post(payingFetch(SUBJECT))).json());
+    expect(body.note).toBe("External revenue was 0.25 USDC from 1 customer.");
+    expect(body.noteSource).toBe("inference");
+    expect(body.links.note).toBe(
+      `https://hashscan.io/testnet/transaction/${FEE_PAYER}@${T0 + 90_001}.000000002`,
+    );
+    expect(body.hash).toBe(statementHash(body.statement));
+    expect(seen[0]).toContain("External revenue");
+  });
+
+  it("falls back to the template note when the note writer fails", async () => {
+    const plain = await setup();
+    const reference = StatementResponse.parse(
+      await (await plain.post(payingFetch(SUBJECT))).json(),
+    );
+    await close?.();
+    const { post, logs } = await setup({
+      writeNote: () => Promise.reject(new Error("supplier down")),
+    });
+    const body = StatementResponse.parse(await (await post(payingFetch(SUBJECT))).json());
+    expect(body.noteSource).toBe("template");
+    expect(body.note).toBe(reference.note);
+    expect(body.hash).toBe(reference.hash);
+    expect(body.links.note).toBeUndefined();
+    expect(logs.some((l) => l.includes("note: template (supplier down)"))).toBe(true);
   });
 
   it.each([
