@@ -7,10 +7,21 @@
   "scripts": {
     "typecheck": "tsc",
     "test": "vitest run --passWithNoTests",
-    "setup:mainnet": "node --env-file=../../.env src/setup-mainnet.ts"
+    "setup:mainnet": "node --env-file=../../.env src/setup-mainnet.ts",
+    "setup:demo": "node --env-file=../../.env src/setup-demo.ts"
   },
   "dependencies": {
     "@hiero-ledger/sdk": "2.90.1",
-    "@kashf/core": "workspace:*"
+    "@kashf/books": "workspace:*",
+    "@kashf/core": "workspace:*",
+    "@kashf/mirror": "workspace:*",
+    "@x402/core": "2.32.0",
+    "@x402/express": "2.32.0",
+    "@x402/fetch": "2.32.0",
+    "@x402/hedera": "2.32.0",
+    "express": "5.3.0"
+  },
+  "devDependencies": {
+    "@types/express": "5.0.6"
   }
 }
