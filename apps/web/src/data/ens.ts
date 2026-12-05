@@ -65,7 +65,7 @@ export type EntityLookup = {
   kashfWallet: Address | null;
 };
 
-/** What the lookup reads on the networks; built from config in live.ts, faked in tests. */
+/** What the lookup reads on the networks; built from config in ens-live.ts, replaced by stubs in tests. */
 export type EnsDeps = {
   ens: EnsReads;
   /** The address an ENS name resolves to (coin type 60), or null. */

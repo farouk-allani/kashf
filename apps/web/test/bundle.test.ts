@@ -1,10 +1,13 @@
 // The built page, checked as shipped: a key planted in the build environment never reaches the
-// bundle (only public-env.ts names do), and no banned word (ADR-004) appears in it.
+// bundle (only public-env.ts names do), no banned word (ADR-004) appears in it, and no Hedera account
+// ID ships in it unless the public settings name it (ADR-005: no third-party ID on the page).
 import { mkdtempSync, readdirSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { build } from "vite";
+import { parseEnv } from "node:util";
+import { build, loadEnv } from "vite";
+import { pickPublicEnv } from "../public-env.ts";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { findBannedWords } from "../../../test/helpers/guards.ts";
 
@@ -54,5 +57,21 @@ describe("the built page", () => {
 
   it("contains no banned word", () => {
     expect(findBannedWords(text).map((h) => h.value)).toEqual([]);
+  });
+
+  it("ships no account ID the public settings do not name", () => {
+    const root = fileURLToPath(new URL("../../..", import.meta.url));
+    const example = join(root, ".env.example");
+    const env = {
+      ...parseEnv(readFileSync(example, "utf8")),
+      ...loadEnv("production", root, ""),
+      ...process.env,
+    };
+    const ids = (t: string) => new Set(t.match(/\b\d+\.\d+\.\d+\b/g) ?? []);
+    const allowed = ids(Object.values(pickPublicEnv(env)).join(" "));
+    // Version strings (x.y.z) are not account IDs: only the 0.0.x form is.
+    const shipped = [...ids(text)].filter((x) => x.startsWith("0.0.") && x.length > 6);
+    expect(shipped.length).toBeGreaterThan(0);
+    expect(shipped.filter((x) => !allowed.has(x))).toEqual([]);
   });
 });
