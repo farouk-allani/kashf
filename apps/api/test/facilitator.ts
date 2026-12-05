@@ -1,5 +1,6 @@
 // A stand-in x402 facilitator (verify / settle / supported) and a buyer using the real x402 client,
 // so the tests run the true protocol with no network. IDs are made up.
+import { bazaarResourceServerExtension } from "@x402/extensions/bazaar";
 import { PrivateKey } from "@hiero-ledger/sdk";
 import { x402Client } from "@x402/core/client";
 import { HTTPFacilitatorClient, x402ResourceServer } from "@x402/core/server";
@@ -57,7 +58,9 @@ export class StandInFacilitator extends HTTPFacilitatorClient {
 }
 
 export function resourceServer(f: StandInFacilitator): x402ResourceServer {
-  return new x402ResourceServer(f).register(NET, new ServerScheme());
+  return new x402ResourceServer(f)
+    .register(NET, new ServerScheme())
+    .registerExtension(bazaarResourceServerExtension);
 }
 
 /** fetch that pays from `account` with a throwaway key (the stand-in facilitator checks nothing). */

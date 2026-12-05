@@ -169,6 +169,38 @@ describe("POST /v1/statement", () => {
     expect(req.accepts.map((a) => [a.asset, a.amount, a.payTo])).toEqual([[USDC, "100000", KASHF]]);
   });
 
+  describe("Bazaar discovery metadata (T2.15, h402)", () => {
+    type Bazaar = {
+      info: { input: { type: string; method: string; bodyType: string; body: unknown } };
+      schema: { properties: { input: { properties: { body: unknown } } } };
+    };
+    const bazaarOf = (r: Response) => {
+      const req = decodePaymentRequiredHeader(r.headers.get("payment-required") ?? "");
+      return { resource: req.resource, bazaar: req.extensions?.["bazaar"] as Bazaar | undefined };
+    };
+
+    it("declares the example input, its schema and the method, named Kashf", async () => {
+      const { postRaw } = await setup({ example: EXAMPLE });
+      const { resource, bazaar } = bazaarOf(await postRaw(fetch, {}));
+      expect(resource.serviceName).toBe("Kashf");
+      expect(bazaar?.info.input).toMatchObject({
+        type: "http",
+        method: "POST",
+        bodyType: "json",
+        body: EXAMPLE,
+      });
+      expect(bazaar?.schema.properties.input.properties.body).toMatchObject({
+        type: "object",
+        required: ["account", "from", "to", "network"],
+      });
+    });
+
+    it("declares nothing when no example input is set", async () => {
+      const { post } = await setup();
+      expect(bazaarOf(await post(fetch)).bazaar).toBeUndefined();
+    });
+  });
+
   it("books the paying account, publishes one ATTEST and links it", async () => {
     const { client, f, published, post } = await setup();
     const r = await post(payingFetch(SUBJECT));

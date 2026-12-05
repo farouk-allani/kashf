@@ -3,6 +3,7 @@
 // cap (read back here, T2.10) and the Express app. The local server (index.ts) and the hosted entry
 // both start from here, so they enforce the same gate and caps. Never logs a key.
 import { HTTPFacilitatorClient, x402ResourceServer } from "@x402/core/server";
+import { bazaarResourceServerExtension } from "@x402/extensions/bazaar";
 import { ExactHederaScheme } from "@x402/hedera/exact/server";
 import { loadConfig, type Config, type Signer } from "@kashf/core/config";
 import { TopicCap, kashfMessagesOn, sdkSubmitter, type Submit } from "@kashf/hcs";
@@ -82,10 +83,12 @@ export async function composeApi(
   });
   const resourceServer = new x402ResourceServer(
     new HTTPFacilitatorClient({ url: cfg.facilitatorUrl }),
-  ).register(
-    cfg.network === "mainnet" ? "hedera:mainnet" : "hedera:testnet",
-    new ExactHederaScheme(),
-  );
+  )
+    .register(
+      cfg.network === "mainnet" ? "hedera:mainnet" : "hedera:testnet",
+      new ExactHederaScheme(),
+    )
+    .registerExtension(bazaarResourceServerExtension);
   const submitter = sdkSubmitter({
     network: cfg.network,
     accountId: signer.accountId,

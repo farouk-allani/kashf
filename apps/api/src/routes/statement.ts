@@ -22,7 +22,9 @@ import { gatherStatementInput, type HubCache, type MirrorClient } from "@kashf/m
 import { mirrorTimer } from "../timing.ts";
 import { x402HTTPResourceServer, type x402ResourceServer } from "@x402/core/server";
 import type { HTTPRequestContext } from "@x402/core/server";
+import { declareDiscoveryExtension } from "@x402/extensions/bazaar";
 import { HBAR_ASSET_ID } from "@x402/hedera";
+import { z } from "zod";
 import type { RequestHandler, Router } from "express";
 import type { AttestationIndex, StoredAttest } from "../attestations.ts";
 import { firstIssue, sendError } from "../http.ts";
@@ -161,11 +163,23 @@ export function statementRoutes(router: Router, o: StatementRouteOptions): void 
       }),
     });
   }
+  // Bazaar discovery (T2.15): a marketplace lists the route with the example input and test-buys it.
+  // Declared only with an example: its account is the marketplace's test buyer, who pays for its own
+  // statement (ADR-005). The resource server's bazaar extension adds the method (POST).
+  const discovery = o.example
+    ? declareDiscoveryExtension({
+        bodyType: "json",
+        input: o.example,
+        inputSchema: z.toJSONSchema(StatementRequest, { io: "input" }),
+      })
+    : undefined;
   const server = new x402HTTPResourceServer(o.resourceServer, {
     [ROUTE]: {
       accepts,
       description: "Kashf statement of account for the paying account",
       mimeType: "application/json",
+      serviceName: "Kashf",
+      ...(discovery ? { extensions: discovery } : {}),
     },
   });
 
