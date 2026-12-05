@@ -185,4 +185,80 @@ describe("known answers", () => {
     expect(s.customers).toEqual([]);
     expect(s.params.facilitators).toEqual([FACILITATOR]);
   });
+
+  // The swap seen on the event's Discord: "my agent buys from yours, yours buys from mine" (T3.6).
+  describe("round trip (ADR-025, ADR-027)", () => {
+    const sales = (s: ReturnType<typeof run>) => s.lines.filter((l) => l.dir === "in");
+
+    it("buyer pays, the seller buys back from it 3 days later → related, roundTrip", () => {
+      const s = run([
+        sale(BUYER, SUBJECT, 10_000, T0 + 2 * DAY),
+        sale(SUBJECT, BUYER, 10_000, T0 + 5 * DAY),
+      ]);
+      expect(sales(s)[0]).toMatchObject({ kind: "sale", column: "related" });
+      expect(sales(s)[0]?.evidence).toEqual([
+        {
+          signal: "roundTrip",
+          path: [SUBJECT, "sent value back to", BUYER],
+          detail:
+            "value went back to this payer from the subject 3 days after this line (window 7 days)",
+        },
+      ]);
+      expect(s.totals[USDC]).toMatchObject({ external: "0", related: "10000", costs: "10000" });
+      expect(s.customers).toEqual([]);
+    });
+
+    it("seller pays the buyer first, the buyer pays 2 days later → related, funding (no wider window)", () => {
+      // The buyer's funding scan sees the seller's payment: value it received before it paid.
+      const s = run(
+        [sale(SUBJECT, BUYER, 10_000, T0 + 2 * DAY), sale(BUYER, SUBJECT, 10_000, T0 + 4 * DAY)],
+        {
+          fundingInto: { [BUYER]: [{ from: SUBJECT, ts: ts(T0 + 2 * DAY) }] },
+        },
+      );
+      expect(sales(s)[0]?.column).toBe("related");
+      expect(sales(s)[0]?.evidence.map((e) => e.signal)).toEqual(["funding"]);
+      expect(sales(s)[0]?.evidence[0]?.path).toEqual([SUBJECT, "funded", BUYER]);
+    });
+
+    it("both orders in a row → both signals on the later sale", () => {
+      const s = run(
+        [
+          sale(SUBJECT, BUYER, 10_000, T0 + 2 * DAY),
+          sale(BUYER, SUBJECT, 10_000, T0 + 4 * DAY),
+          sale(SUBJECT, BUYER, 10_000, T0 + 6 * DAY),
+        ],
+        { fundingInto: { [BUYER]: [{ from: SUBJECT, ts: ts(T0 + 2 * DAY) }] } },
+      );
+      expect(sales(s)[0]?.evidence.map((e) => e.signal)).toEqual(["funding", "roundTrip"]);
+    });
+
+    it("seller buys from the buyer 8 days later → external (outside the window)", () => {
+      const s = run([
+        sale(BUYER, SUBJECT, 10_000, T0 + 2 * DAY),
+        sale(SUBJECT, BUYER, 10_000, T0 + 10 * DAY),
+      ]);
+      expect(sales(s)[0]?.column).toBe("external");
+      expect(s.customers).toHaveLength(1);
+    });
+
+    it("a declared ENSIP-28 account pays the buyer back → related, the account named", () => {
+      const s = run(
+        [sale(BUYER, SUBJECT, 10_000, T0 + 2 * DAY), sale(TREASURY, BUYER, 10_000, T0 + 3 * DAY)],
+        {},
+        { perimeter: [{ account: TREASURY, source: "ensip28" }] },
+      );
+      expect(sales(s)[0]?.column).toBe("related");
+      expect(sales(s)[0]?.evidence[0]?.path).toEqual([TREASURY, "sent value back to", BUYER]);
+    });
+
+    it("the same swap rebuilt as kashf-1 → external, as published before the round trip", () => {
+      const s = run(
+        [sale(BUYER, SUBJECT, 10_000, T0 + 2 * DAY), sale(SUBJECT, BUYER, 10_000, T0 + 5 * DAY)],
+        {},
+        { method: "kashf-1" },
+      );
+      expect(sales(s)[0]?.column).toBe("external");
+    });
+  });
 });
