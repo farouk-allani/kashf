@@ -275,3 +275,57 @@ A labelled demo entity puts a line in every column. It has a seller and a treasu
 | cost                  | network fees and the 2 HBAR that created the related account                                                                                                                                                     | outgoing                                                                                   |
 
 <!-- T3.1: the same entity resolved from its ENS name (ENSIP-28 accounts with consent) and the consolidated statement go here. -->
+
+## Limits
+
+- "No link found within 3 hops" is not proof of independence. Withdrawals from an exchange, or two people who know each other, leave no link on chain.
+- Related is not wrongdoing. Tests, owner funding and treasuries are normal; Kashf puts them in the right column.
+- Hubs (creators of 25+ accounts) are skipped, so a real link through a big creator can be missed.
+- Public keys are read as they are now. A key rotation can change the shared-key signal; the rebuild reports such drift instead of hiding it.
+- The study covers two documented facilitators on mainnet, Jun 11–Nov 27, 2026. Testnet and self-hosted facilitators are not counted. Most related payments were probably builders testing.
+- Kashf competes in the same track as its customers. Disclosed; the method is open; every line is recomputable; Kashf never ranks anyone.
+- Every payment Kashf receives is classified by Kashf's own engine, including the builder's test payments, and shown.
+- Testnet revenue is shown apart from mainnet revenue and never added to it.
+- ENSIP-25, 26, 28 and 31 are drafts: Kashf implements draft ENSIP-25, 26, 28 and 31. The demo entity (Sepolia + Hedera testnet) is a labelled fixture.
+- A round trip is seen only up to `asOf`: value sent back later shows in a later statement.
+- Only payments settled by a known facilitator fee payer count as sales. A statement that hits its mirror-node request budget says `partial` and lists the checks it skipped.
+
+### Not built yet (Dec 5)
+
+- Buying an input from another seller over x402: today the plain-words note on each statement comes from a template.
+- The adaptive policy (price, spending and wind-down from Kashf's balance and runway), and a runtime check of the balance floor.
+- The `kashf` CLI (`statement`, `verify`, `study`); until then, rebuild with the commands above or on the page.
+- The Hedera Agent Kit plugin and the MCP server (the packages are placeholders).
+
+## Run from zero
+
+Requirements: Node 22.23.4+ or 24.22.1+ (`.nvmrc`: 24.23.0), pnpm 9+.
+
+```sh
+git clone https://github.com/farouk-allani/kashf.git && cd kashf
+pnpm install
+pnpm check                      # typecheck, eslint, prettier, vitest (700+ tests, no network)
+```
+
+Read-only, no account needed: the two rebuild commands in [Kashf's own books](#kashfs-own-books). The page is live at [kashf.dev](https://kashf.dev). To run it locally, copy `.env.example` to `.env` and set Kashf's public account and topic IDs from the tables above (`KASHF_MAINNET_ID`, `MAINNET_ATTEST_TOPIC_ID`, `MAINNET_LEDGER_TOPIC_ID` and their testnet twins). Then run `pnpm --filter @kashf/web dev` and open http://localhost:5173. The page reads everything from the public mirror node.
+
+To run your own seller on testnet, fill `.env` with your own testnet account (ECDSA, created with its EVM alias) and topics. `.env.example` documents each variable. Then:
+
+```sh
+pnpm --filter @kashf/api dev    # API on http://localhost:4600
+pnpm --filter @kashf/worker once  # one pass of the seller's own books on its kashf-ledger topic
+```
+
+Keys stay in `.env`, which git ignores; a pre-commit hook (`scripts/check-secrets.sh`) refuses a commit that contains one.
+
+## New work and reused code
+
+Everything in this repo was written during the event (Dec 3–6, 2026), one commit per step. Reused, as published libraries: `@hiero-ledger/sdk` 2.90.1, `@x402/core`, `@x402/express`, `@x402/fetch`, `@x402/hedera` and `@x402/extensions` 2.32.0, Express 5, zod 4, viem 2.58, `@noble/hashes`, React 19, TanStack Query, Vite, Tailwind and Vitest. Prior research, not in this repo: the Hedera x402 study script used on Dec 2, 2026 for [the problem](#the-problem) (read-only, public mirror node). The page's look takes visual direction from a site in Framer's public gallery; no code was copied.
+
+## Inspiration
+
+Hedera's Dec 2 workshop: when agents' revenue is judged, someone has to check, by hand, whether payments come from related accounts. Kashf makes that check a public, rebuildable statement.
+
+## AI usage
+
+Built with Claude Code as a coding assistant. What the AI generated and what the builder decided, wrote or reviewed is listed task by task in [`docs/AI_USAGE.md`](docs/AI_USAGE.md). Commits carry no AI co-author line; that file is the disclosure.
