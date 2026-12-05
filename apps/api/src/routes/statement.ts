@@ -36,6 +36,9 @@ import { x402HTTPResourceServer, type x402ResourceServer } from "@x402/core/serv
 import type { HTTPRequestContext } from "@x402/core/server";
 import { declareDiscoveryExtension } from "@x402/extensions/bazaar";
 import { HBAR_ASSET_ID } from "@x402/hedera";
+// A sample reply for the discovery metadata: made-up accounts (the fixture's test checks them),
+// built by the real engine.
+import outputExample from "../../fixtures/discovery-output.json" with { type: "json" };
 import { z } from "zod";
 import type { RequestHandler, Router } from "express";
 import type { AttestationIndex, StoredAttest } from "../attestations.ts";
@@ -219,6 +222,7 @@ export function statementRoutes(router: Router, o: StatementRouteOptions): void 
         bodyType: "json",
         input: o.example,
         inputSchema: z.toJSONSchema(StatementRequest, { io: "input" }),
+        output: { example: outputExample },
       })
     : undefined;
   const server = new x402HTTPResourceServer(o.resourceServer, {

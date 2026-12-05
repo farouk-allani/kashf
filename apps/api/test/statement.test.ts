@@ -5,6 +5,7 @@ import { ErrorBody, StatementResponse, canonicalJSON, encodeMessage } from "@kas
 import { HubCache, gatherStatementInput } from "@kashf/mirror";
 import { decodePaymentRequiredHeader } from "@x402/core/http";
 import { inspectHederaTransaction } from "@x402/hedera";
+import outputExample from "../fixtures/discovery-output.json" with { type: "json" };
 import { createApp } from "../src/app.ts";
 import { AttestationIndex } from "../src/attestations.ts";
 import { Quoter } from "../src/quote.ts";
@@ -223,6 +224,13 @@ describe("POST /v1/statement", () => {
       expect(props["account"]?.description).toMatch(/payer's own account/);
       expect(props["from"]?.description).toMatch(/time zone/);
       expect(props["to"]?.description).toMatch(/time zone/);
+    });
+
+    it("shows a sample reply as the output example: the anonymized fixture", async () => {
+      const { postRaw } = await setup({ example: EXAMPLE });
+      const { bazaar } = bazaarOf(await postRaw(fetch, {}));
+      const output = (bazaar?.info as { output?: { type?: string; example?: unknown } }).output;
+      expect(output?.example).toEqual(outputExample);
     });
 
     it("declares nothing when no example input is set", async () => {

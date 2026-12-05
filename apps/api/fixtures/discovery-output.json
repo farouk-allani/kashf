@@ -1,0 +1,120 @@
+{
+  "statement": {
+    "v": 1,
+    "method": "kashf-2",
+    "subject": "0.0.9001",
+    "network": "testnet",
+    "perimeter": [
+      {
+        "account": "0.0.9001",
+        "source": "subject"
+      }
+    ],
+    "period": {
+      "from": "1796083200.000000000",
+      "to": "1796169600.000000000"
+    },
+    "asOf": "1796169600.000000000",
+    "params": {
+      "hops": 3,
+      "hubMin": 25,
+      "fundingWindowDays": 7,
+      "facilitators": ["0.0.9900"]
+    },
+    "lines": [
+      {
+        "tx": "0.0.9900-1796115600-000000000",
+        "ts": "1796115600.000000000",
+        "dir": "in",
+        "counterparty": "0.0.9101",
+        "asset": "0.0.9800",
+        "amount": "250000",
+        "kind": "sale",
+        "column": "external",
+        "evidence": []
+      },
+      {
+        "tx": "0.0.9900-1796126400-000000000",
+        "ts": "1796126400.000000000",
+        "dir": "in",
+        "counterparty": "0.0.9102",
+        "asset": "0.0.9800",
+        "amount": "100000",
+        "kind": "sale",
+        "column": "related",
+        "evidence": [
+          {
+            "signal": "lineage",
+            "path": ["0.0.9102", "created by", "0.0.9001"],
+            "detail": "created by the other account"
+          }
+        ]
+      },
+      {
+        "tx": "0.0.9001-1796137200-000000000",
+        "ts": "1796137200.000000000",
+        "dir": "out",
+        "counterparty": "0.0.9201",
+        "asset": "0.0.9800",
+        "amount": "20000",
+        "kind": "transfer",
+        "column": "cost",
+        "evidence": []
+      }
+    ],
+    "customers": [
+      {
+        "id": "0.0.9101",
+        "payers": ["0.0.9101"],
+        "payments": 1
+      }
+    ],
+    "totals": {
+      "0.0.9800": {
+        "external": "250000",
+        "related": "100000",
+        "internal": "0",
+        "ownerIn": "0",
+        "ownerOut": "0",
+        "other": "0",
+        "costs": "20000",
+        "net": "230000"
+      }
+    },
+    "limits": [
+      "No link found within 3 hops is not proof of independence.",
+      "Value moved only with network system accounts (such as staking rewards) is not booked.",
+      "A round trip is seen only up to asOf: value sent back later shows in a later statement."
+    ]
+  },
+  "hash": "cc9814d2dd69538739ca9d40635aa8fc1813476b5a9d0d4dd888902ef244098d",
+  "note": "Statement for 0.0.9001 on Hedera testnet, 2026-12-01T00:00:00.000000000Z to 2026-12-02T00:00:00.000000000Z. External revenue: 0.25 USDC from 1 distinct customer. Related-party receipts: 0.1 USDC. Costs: 0.02 USDC. No link found within 3 hops is not proof of independence.",
+  "attest": {
+    "v": 1,
+    "t": "ATTEST",
+    "subject": "0.0.9001",
+    "net": "testnet",
+    "from": "1796083200.000000000",
+    "to": "1796169600.000000000",
+    "asOf": "1796169600.000000000",
+    "method": "kashf-2",
+    "ext": {
+      "0.0.9800": "250000"
+    },
+    "rel": {
+      "0.0.9800": "100000"
+    },
+    "cost": {
+      "0.0.9800": "20000"
+    },
+    "customers": 1,
+    "payers": 1,
+    "hash": "cc9814d2dd69538739ca9d40635aa8fc1813476b5a9d0d4dd888902ef244098d",
+    "payTx": "0.0.9900@1796169660.000000000"
+  },
+  "links": {
+    "settlement": "https://hashscan.io/testnet/transaction/0.0.9900@1796169660.000000000",
+    "attest": "https://hashscan.io/testnet/transaction/1796169665.000000000",
+    "page": "https://kashf.dev/?net=testnet&account=0.0.9001"
+  }
+}
