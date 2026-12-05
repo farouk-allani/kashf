@@ -66,10 +66,7 @@ export function outflowsOf(lines: readonly RawLine[]): Outflow[] {
   );
 }
 
-/**
- * `outflows`: the perimeter's payments out up to `asOf`, which may reach past the period's end so a
- * payment back just after it still counts. Default: the out lines among `lines`.
- */
+/** `outflows`: where round trips end; default the out lines among `lines`, none under kashf-1. */
 export function classifyLines(
   lines: readonly RawLine[],
   p: Perimeter,

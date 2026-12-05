@@ -1,6 +1,7 @@
 import { Statement } from "@kashf/core";
 import { describe, expect, it } from "vitest";
 import { buildStatement, statementHash } from "../src/index.ts";
+import { ROUND_TRIP_LIMIT } from "../src/totals.ts";
 import type { Facts, StatementInput } from "../src/input.ts";
 import {
   DAY,
@@ -165,5 +166,37 @@ describe("buildStatement", () => {
 
   it("refuses an asOf after the end of the period", () => {
     expect(() => buildStatement(input({ asOf: ts(T0 + 40 * DAY, 0) }))).toThrow(/asOf/);
+  });
+
+  describe("method (ADR-027)", () => {
+    // A swap: A buys from the subject, the subject buys from A three days later.
+    const swap = () =>
+      input({
+        transactions: [
+          sale(A, SUBJECT, 10_000, T0 + 2 * DAY),
+          sale(SUBJECT, A, 10_000, T0 + 5 * DAY),
+        ],
+      });
+
+    it("builds kashf-2 by default: the round trip puts the sale in related", () => {
+      const s = buildStatement(swap());
+      expect(s.method).toBe("kashf-2");
+      expect(s.lines.find((l) => l.dir === "in")?.column).toBe("related");
+      expect(s.limits).toContain(ROUND_TRIP_LIMIT);
+    });
+
+    it("rebuilds kashf-1 without the round trip, as statements were published before it", () => {
+      const s = buildStatement({ ...swap(), method: "kashf-1" });
+      expect(s.method).toBe("kashf-1");
+      expect(s.lines.find((l) => l.dir === "in")?.column).toBe("external");
+      expect(s.limits).not.toContain(ROUND_TRIP_LIMIT);
+    });
+
+    it("gives each method its own hash, even with no round trip in the facts", () => {
+      const quiet = input({ transactions: [sale(A, SUBJECT, 10_000, T0 + 2 * DAY)] });
+      const one = statementHash(buildStatement({ ...quiet, method: "kashf-1" }));
+      expect(statementHash(buildStatement(quiet))).not.toBe(one);
+      expect(statementHash(buildStatement({ ...quiet, method: "kashf-1" }))).toBe(one);
+    });
   });
 });

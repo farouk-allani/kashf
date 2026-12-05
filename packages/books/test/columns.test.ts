@@ -55,9 +55,11 @@ describe("classifyLines", () => {
       expect(classifyLines(lines, solo, emptyFacts(), params)[0]?.column).toBe("external");
     });
 
-    it("counts a payment back that is only in the outflows (after the period's end)", () => {
-      const after = outflowsOf([paidBack(T0 + 11 * DAY)]);
-      const [sale] = classifyLines([line({})], solo, emptyFacts(), params, after);
+    it("uses only the outflows it is given (kashf-1 gives none)", () => {
+      const lines = [line({}), paidBack(T0 + 11 * DAY)];
+      expect(classifyLines(lines, solo, emptyFacts(), params, [])[0]?.column).toBe("external");
+      const back = outflowsOf([paidBack(T0 + 11 * DAY)]);
+      const [sale] = classifyLines([line({})], solo, emptyFacts(), params, back);
       expect(sale?.evidence.map((e) => e.signal)).toEqual(["roundTrip"]);
     });
 

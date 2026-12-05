@@ -60,30 +60,26 @@ export function buildStatement(input: StatementInput): Statement {
   const accounts = perimeter.map((p) => p.account);
   const facilitators = [...new Set(input.params.facilitatorFeePayers)].sort(compareStrings);
   const { hops, hubMin, fundingWindowDays } = input.params;
+  const method = input.method ?? METHOD;
 
-  const ctx = {
+  const raw = extractLines(input.transactions, {
     perimeter: new Set(accounts),
     facilitators: new Set(facilitators),
     period: input.period,
     asOf: input.asOf,
-  };
-  const raw = extractLines(input.transactions, ctx);
-  // A round trip may end after the period: payments out up to asOf count (never past it).
-  const untilAsOf = extractLines(input.transactions, {
-    ...ctx,
-    period: { from: input.period.from, to: input.asOf },
   });
+  // A round trip ends inside the statement (asOf is never after the period's end); kashf-1 has none.
   const classified = classifyLines(
     raw,
     { subject: input.subject, accounts },
     input.facts,
     { hops, fundingWindowDays },
-    outflowsOf(untilAsOf),
+    method === "kashf-1" ? [] : outflowsOf(raw),
   );
 
   return Statement.parse({
     v: STATEMENT_VERSION,
-    method: METHOD,
+    method,
     subject: input.subject,
     network: input.network,
     ...(input.entity === undefined ? {} : { entity: input.entity }),
@@ -97,6 +93,6 @@ export function buildStatement(input: StatementInput): Statement {
     ...(input.partial === undefined
       ? {}
       : { partial: { reason: input.partial.reason, skipped: [...input.partial.skipped] } }),
-    limits: statementLimits(input.partial),
+    limits: statementLimits(input.partial, method),
   });
 }

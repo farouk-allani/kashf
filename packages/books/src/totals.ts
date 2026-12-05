@@ -1,6 +1,6 @@
 // Step 6 of the engine: totals per asset, in smallest units, and the statement's limits.
 // No currency conversion here: a page may show a USD estimate, labelled as one.
-import { NO_LINK_LIMIT, compareStrings, type AssetTotals } from "@kashf/core";
+import { METHOD, NO_LINK_LIMIT, compareStrings, type AssetTotals, type Method } from "@kashf/core";
 import type { ClassifiedLine } from "./columns.ts";
 
 type Sums = Record<Exclude<keyof AssetTotals, "net">, bigint>;
@@ -57,9 +57,13 @@ export function totalsByAsset(lines: readonly ClassifiedLine[]): Record<string, 
 export const SYSTEM_LIMIT =
   "Value moved only with network system accounts (such as staking rewards) is not booked.";
 
+export const ROUND_TRIP_LIMIT =
+  "A round trip is seen only up to asOf: value sent back later shows in a later statement.";
+
 /** What a reader must know before trusting the numbers. Always the no-link limit first. */
-export function statementLimits(partial?: { reason: string }): string[] {
+export function statementLimits(partial?: { reason: string }, method: Method = METHOD): string[] {
   const limits = [NO_LINK_LIMIT, SYSTEM_LIMIT];
+  if (method !== "kashf-1") limits.push(ROUND_TRIP_LIMIT);
   if (partial) limits.push(`partial: ${partial.reason}; totals cover only what was read.`);
   return limits;
 }

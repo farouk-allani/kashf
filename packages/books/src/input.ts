@@ -1,7 +1,7 @@
 // What buildStatement reads. Every fact is gathered beforehand (packages/mirror) and passed in, so
 // the engine never fetches, reads a clock or draws a random number: the same input gives the same
 // statement, and the same hash, in the API, the CLI and the browser.
-import type { AccountId, ConsensusTimestamp, Network } from "@kashf/core";
+import type { AccountId, ConsensusTimestamp, Method, Network } from "@kashf/core";
 
 /** An amount as the mirror node writes it: a JSON number, or a string if a caller kept precision. */
 export type MirrorAmount = number | string;
@@ -70,6 +70,11 @@ export type StatementInput = {
   transactions: MirrorTx[];
   facts: Facts;
   params: StatementInputParams;
+  /**
+   * The rules to build with; default: the current method. A verifier passes the method a published
+   * statement names, so it rebuilds with the rules it was made with (ADR-027).
+   */
+  method?: Method;
   /** Set by the fact gatherer when it stopped early (request budget); the statement says so. */
   partial?: { reason: string; skipped: string[] };
 };
