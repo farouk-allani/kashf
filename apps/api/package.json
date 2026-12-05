@@ -9,7 +9,8 @@
     "test": "vitest run --passWithNoTests",
     "dev": "node --env-file=../../.env src/index.ts",
     "testnet:setup": "node --env-file=../../.env scripts/testnet-setup.ts",
-    "pay:testnet": "node --env-file=../../.env scripts/pay-testnet.ts"
+    "pay:testnet": "node --env-file=../../.env scripts/pay-testnet.ts",
+    "build:hosted": "node --env-file-if-exists=../../.env scripts/build-hosted.ts"
   },
   "dependencies": {
     "@hiero-ledger/sdk": "2.90.1",
