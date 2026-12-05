@@ -82,7 +82,7 @@ export function CheckForm({
           <Kicker className="text-paper">Check an agent</Kicker>
         </label>
         <div
-          className={`mt-3 flex items-stretch border bg-ink-2/80 backdrop-blur transition-colors focus-within:border-copper ${invalid ? "border-col-related" : "border-rule"}`}
+          className={`mt-3 flex items-stretch rounded-full border bg-ink-2/80 p-1 backdrop-blur transition-colors focus-within:border-copper ${invalid ? "border-col-related" : "border-rule"}`}
         >
           <input
             id="account"
@@ -92,16 +92,16 @@ export function CheckForm({
             spellCheck={false}
             autoComplete="off"
             inputMode="decimal"
-            className="min-w-0 flex-1 bg-transparent px-4 py-3.5 font-mono text-[1rem] text-paper placeholder:text-faint focus:outline-none"
+            className="min-w-0 flex-1 rounded-full bg-transparent py-2.5 pl-4 pr-2 font-mono text-[1rem] text-paper placeholder:text-faint focus:outline-none"
           />
           <button
             type="submit"
-            className="bg-paper px-6 font-medium text-ink transition-colors hover:bg-copper"
+            className="rounded-full bg-paper px-6 font-medium text-ink transition-colors hover:bg-copper"
           >
             Check
           </button>
         </div>
-        <p className={`mt-2 text-[0.8rem] ${invalid ? "text-col-related" : "text-faint"}`}>
+        <p className={`mt-2 pl-4 text-[0.8rem] ${invalid ? "text-col-related" : "text-faint"}`}>
           {invalid
             ? "Enter a Hedera account ID: shard.realm.number."
             : "Rebuilds its latest Kashf statement in this browser and compares the hash."}

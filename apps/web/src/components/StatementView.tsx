@@ -295,7 +295,7 @@ function LinesTable({
         <button
           type="button"
           onClick={() => setAll((v) => !v)}
-          className="mt-4 font-mono text-[0.78rem] text-copper hover:text-paper"
+          className="mt-4 rounded-full border border-copper-dim px-4 py-1.5 font-mono text-[0.78rem] text-copper transition-colors hover:border-copper hover:bg-copper hover:text-ink"
         >
           {all ? "Show the latest 12" : `Show all ${lines.length} lines`}
         </button>
@@ -340,7 +340,7 @@ function LineRow({
               type="button"
               onClick={() => setOpen((v) => !v)}
               aria-expanded={open}
-              className="ml-1 rounded-full border border-copper-dim px-2 font-mono text-[0.68rem] text-copper hover:bg-copper hover:text-ink"
+              className="ml-1 rounded-full border border-copper-dim px-2.5 py-0.5 font-mono text-[0.68rem] text-copper hover:bg-copper hover:text-ink"
             >
               {open ? "hide" : "why"}
             </button>
