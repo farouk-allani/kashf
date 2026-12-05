@@ -11,7 +11,6 @@ import {
   encodeFunctionData,
   keccak256,
   namehash,
-  parseAbi,
   toHex,
   zeroAddress,
 } from "viem";
@@ -21,24 +20,87 @@ import type { AccountChain, EnsReads } from "./entity.ts";
 /** PermissionedResolver role for text records (docs.ens.domains/ensv2/permissioned-resolver). */
 export const ROLE_SET_TEXT = 1n << 4n;
 
-export const universalResolverAbi = parseAbi([
-  "function findResolver(bytes name) view returns (address, bytes32, uint256)",
-  "function resolve(bytes name, bytes data) view returns (bytes, address)",
-]);
+// JSON ABIs, not `parseAbi`: the human-readable parser would ship in the page's bundle with it.
+export const universalResolverAbi = [
+  {
+    type: "function",
+    name: "findResolver",
+    stateMutability: "view",
+    inputs: [{ name: "name", type: "bytes" }],
+    outputs: [{ type: "address" }, { type: "bytes32" }, { type: "uint256" }],
+  },
+  {
+    type: "function",
+    name: "resolve",
+    stateMutability: "view",
+    inputs: [
+      { name: "name", type: "bytes" },
+      { name: "data", type: "bytes" },
+    ],
+    outputs: [{ type: "bytes" }, { type: "address" }],
+  },
+] as const;
 
-export const profileAbi = parseAbi([
-  "function text(bytes32 node, string key) view returns (string)",
-  "function data(bytes32 node, string key) view returns (bytes)",
-]);
+export const profileAbi = [
+  {
+    type: "function",
+    name: "text",
+    stateMutability: "view",
+    inputs: [
+      { name: "node", type: "bytes32" },
+      { name: "key", type: "string" },
+    ],
+    outputs: [{ type: "string" }],
+  },
+  {
+    type: "function",
+    name: "data",
+    stateMutability: "view",
+    inputs: [
+      { name: "node", type: "bytes32" },
+      { name: "key", type: "string" },
+    ],
+    outputs: [{ type: "bytes" }],
+  },
+] as const;
 
-export const permissionedResolverAbi = parseAbi([
-  "function hasRoles(uint256 resource, uint256 roleBitmap, address account) view returns (bool)",
-  "function setText(bytes name, string key, string value)",
-]);
+export const permissionedResolverAbi = [
+  {
+    type: "function",
+    name: "hasRoles",
+    stateMutability: "view",
+    inputs: [
+      { name: "resource", type: "uint256" },
+      { name: "roleBitmap", type: "uint256" },
+      { name: "account", type: "address" },
+    ],
+    outputs: [{ type: "bool" }],
+  },
+  {
+    type: "function",
+    name: "setText",
+    stateMutability: "nonpayable",
+    inputs: [
+      { name: "name", type: "bytes" },
+      { name: "key", type: "string" },
+      { name: "value", type: "string" },
+    ],
+    outputs: [],
+  },
+] as const;
 
-export const erc1271Abi = parseAbi([
-  "function isValidSignature(bytes32 hash, bytes signature) view returns (bytes4)",
-]);
+export const erc1271Abi = [
+  {
+    type: "function",
+    name: "isValidSignature",
+    stateMutability: "view",
+    inputs: [
+      { name: "hash", type: "bytes32" },
+      { name: "signature", type: "bytes" },
+    ],
+    outputs: [{ type: "bytes4" }],
+  },
+] as const;
 
 /** A name as ENSv2 setters and the UniversalResolver take it (DNS wire format). */
 export const dnsName = (name: string): Hex => toHex(packetToBytes(name));
