@@ -8,7 +8,8 @@
     "typecheck": "tsc",
     "status": "node --env-file=../../.env src/status.ts",
     "resolvers": "node --env-file=../../.env src/resolvers.ts",
-    "demo-accounts": "node --env-file=../../.env src/demo-accounts.ts"
+    "demo-accounts": "node --env-file=../../.env src/demo-accounts.ts",
+    "kashf-profile": "node --env-file=../../.env src/kashf-profile.ts"
   },
   "dependencies": {
     "@hiero-ledger/sdk": "2.90.1",
