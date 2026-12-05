@@ -5,3 +5,4 @@ export * from "./consent.ts";
 export * from "./ensip25.ts";
 export * from "./erc8004.ts";
 export * from "./entity.ts";
+export * from "./kashf-record.ts";
