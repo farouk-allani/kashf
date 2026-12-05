@@ -1,0 +1,146 @@
+// Kashf's API as one object, built from the environment: the config loaders, the ADR-007 mainnet
+// gate, the mirror client, the x402 resource server, KASHF's HCS submitter, the topic-counted daily
+// cap (read back here, T2.10) and the Express app. The local server (index.ts) and the hosted entry
+// both start from here, so they enforce the same gate and caps. Never logs a key.
+import { HTTPFacilitatorClient, x402ResourceServer } from "@x402/core/server";
+import { ExactHederaScheme } from "@x402/hedera/exact/server";
+import { loadConfig, type Config, type Signer } from "@kashf/core/config";
+import { TopicCap, kashfMessagesOn, sdkSubmitter, type Submit } from "@kashf/hcs";
+import { HubCache, MirrorClient, cacheTtl } from "@kashf/mirror";
+import type { Express } from "express";
+import { createApp } from "./app.ts";
+import { AttestationIndex } from "./attestations.ts";
+import { loadApiEnv, type ApiEnv } from "./env.ts";
+import { attestPublisher } from "./hcs.ts";
+import { Quoter, type Policy } from "./quote.ts";
+
+/** KASHF_NETWORK is mainnet but Farouk has not approved the mainnet deploy (ADR-007, T2.10). */
+export class MainnetNotApproved extends Error {}
+
+export type ApiService = {
+  app: Express;
+  config: Config;
+  signer: Signer;
+  service: NonNullable<Config["service"]>;
+  env: ApiEnv;
+  client: MirrorClient;
+  hubCache: HubCache;
+  cap: TopicCap;
+  submit: Submit;
+  close: () => void;
+};
+
+/**
+ * Builds the API from `processEnv`. Throws ConfigError (names only, never a value) for a bad
+ * environment, and MainnetNotApproved on mainnet without API_MAINNET_APPROVED=true.
+ */
+export async function composeApi(
+  processEnv: Record<string, string | undefined>,
+  log: (line: string) => void,
+): Promise<ApiService> {
+  const cfg = loadConfig(processEnv, { signer: true, service: true });
+  const env = loadApiEnv(processEnv);
+  const signer = cfg.signer;
+  const service = cfg.service;
+  if (!signer || !service) {
+    throw new Error("the config loader returned no signer or service settings");
+  }
+  if (cfg.network === "mainnet" && !env.mainnetApproved) {
+    throw new MainnetNotApproved(
+      "KASHF_NETWORK is mainnet but API_MAINNET_APPROVED is false: the mainnet API starts only " +
+        "after Farouk approves the deploy and its envelope (ADR-007, T2.10).",
+    );
+  }
+
+  // Topic reads must see new messages: never cached. Everything else uses the default lifetimes.
+  const client = new MirrorClient({
+    baseUrl: cfg.mirrorUrl,
+    maxRps: cfg.mirror.maxRps,
+    ttl: (path) => (path.includes("/topics/") ? 0 : cacheTtl(path)),
+  });
+  // The adaptive policy (packages/policy, T2.12) replaces this: until then Kashf is always Healthy.
+  const policy = (): Policy => ({ state: "Healthy", priceFactor: 1 });
+  const quoter = new Quoter({
+    client,
+    network: cfg.network,
+    usdcTokenId: cfg.usdcTokenId,
+    price: service.price,
+    acceptHbar: service.price.acceptHbarMainnet,
+    policy,
+  });
+  const resourceServer = new x402ResourceServer(
+    new HTTPFacilitatorClient({ url: cfg.facilitatorUrl }),
+  ).register(
+    cfg.network === "mainnet" ? "hedera:mainnet" : "hedera:testnet",
+    new ExactHederaScheme(),
+  );
+  const submitter = sdkSubmitter({
+    network: cfg.network,
+    accountId: signer.accountId,
+    key: signer.key,
+  });
+  const index = new AttestationIndex({
+    client,
+    topicId: signer.attestTopic,
+    network: cfg.network,
+    kashfAccount: signer.accountId,
+  });
+  // ADR-007: the daily HCS cap counts Kashf's messages on both topics (ATTEST here, ENTRY and DAILY
+  // from the worker), read back now and again before slots, so a restart never resets it (T2.10).
+  const cap = new TopicCap({
+    max: service.envelope.maxHcsMessagesPerDay,
+    count: kashfMessagesOn(client, {
+      topics: [signer.attestTopic, signer.ledgerTopic],
+      kashfAccount: signer.accountId,
+    }),
+  });
+  try {
+    await cap.read();
+  } catch (err) {
+    log(
+      `could not read today's HCS count back (${(err as Error).message}); the first ATTEST retries`,
+    );
+  }
+  const hubCache = new HubCache();
+
+  const app = createApp({
+    trustProxy: env.trustProxy,
+    rateLimitPerHour: service.api.rateLimitPerIpPerHour,
+    quoter,
+    log,
+    about: { network: cfg.network, webUrl: env.webPublicUrl },
+    attestations: { index, network: cfg.network, usdcTokenId: cfg.usdcTokenId },
+    statement: {
+      quoter,
+      resourceServer,
+      client,
+      hubCache,
+      network: cfg.network,
+      payTo: signer.accountId,
+      usdcTokenId: cfg.usdcTokenId,
+      acceptHbar: service.price.acceptHbarMainnet,
+      params: { ...cfg.books, facilitatorFeePayers: cfg.facilitatorFeePayers },
+      requestBudget: cfg.mirror.requestBudget,
+      publish: attestPublisher({
+        topicId: signer.attestTopic,
+        cap,
+        submit: submitter.submit,
+      }),
+      webUrl: env.webPublicUrl,
+      log,
+    },
+  });
+
+  return {
+    app,
+    config: cfg,
+    signer,
+    service,
+    env,
+    client,
+    hubCache,
+    cap,
+    submit: submitter.submit,
+    close: submitter.close,
+  };
+}
