@@ -28,12 +28,40 @@ export function amountsInWords(
   return parts.length ? parts.join(" + ") : "none";
 }
 
+/** Accounts that paid in to the related column: linked, and not among the declared accounts. */
+function undeclaredPayers(s: Statement): number {
+  const ids = s.lines
+    .filter((l) => l.column === "related" && l.dir === "in" && l.counterparty)
+    .map((l) => l.counterparty);
+  return new Set(ids).size;
+}
+
+const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? "" : "s"}`;
+
 export function templateNote(s: Statement, usdcTokenId: string): string {
   const customers = s.customers.length;
+  const period = `${consensusToIso(s.period.from)} to ${consensusToIso(s.period.to)}`;
+  const related = amountsInWords(s, "related", usdcTokenId);
+  const undeclared = undeclaredPayers(s);
+  const entity = s.entity
+    ? [
+        `Statement for the entity ${s.entity} on Hedera ${s.network}, ${period}, paid for by ${s.subject}: ` +
+          `${plural(s.perimeter.length, "account")} it declares under ENSIP-28 with valid consent ` +
+          `(${s.perimeter.map((p) => p.account).join(", ")}). Transfers between them are internal ` +
+          "and left out of the totals.",
+        `Related-party receipts: ${related}` +
+          (undeclared
+            ? `, from ${plural(undeclared, "account")} linked to the entity but not declared on ${s.entity}.`
+            : "."),
+      ]
+    : [
+        `Statement for ${s.subject} on Hedera ${s.network}, ${period}.`,
+        `Related-party receipts: ${related}.`,
+      ];
   return [
-    `Statement for ${s.subject} on Hedera ${s.network}, ${consensusToIso(s.period.from)} to ${consensusToIso(s.period.to)}.`,
+    entity[0],
     `External revenue: ${amountsInWords(s, "external", usdcTokenId)} from ${customers} distinct customer${customers === 1 ? "" : "s"}.`,
-    `Related-party receipts: ${amountsInWords(s, "related", usdcTokenId)}. Costs: ${amountsInWords(s, "costs", usdcTokenId)}.`,
+    `${entity[1]} Costs: ${amountsInWords(s, "costs", usdcTokenId)}.`,
     s.partial ? `This statement is partial: ${s.partial.reason}.` : "",
     NO_LINK_LIMIT,
   ]

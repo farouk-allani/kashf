@@ -459,6 +459,17 @@ describe("POST /v1/statement with `ens` (T3.1, ENSIP-28)", () => {
     expect(f.settled).toHaveLength(1);
     expect(published).toHaveLength(1);
     expect(published[0]).toMatchObject({ subject: SUBJECT, entity: ENTITY, hash: body.hash });
+    expect(body.note).toContain(
+      `Statement for the entity ${ENTITY} on Hedera testnet, 2026-12-04T00:00:00.000000000Z to`,
+    );
+    expect(body.note).toContain(
+      `paid for by ${SUBJECT}: 2 accounts it declares under ENSIP-28 with valid consent ` +
+        `(${SUBJECT}, ${TREASURY}). Transfers between them are internal and left out of the totals.`,
+    );
+    expect(body.note).toContain(
+      `Related-party receipts: 0.1 USDC, from 1 account linked to the entity but not declared on ${ENTITY}.`,
+    );
+    expect(body.note).toContain("External revenue: 0.25 USDC from 1 distinct customer.");
 
     // Rebuilt from the same public facts and the same perimeter: same hash.
     const { input } = await gatherStatementInput({
