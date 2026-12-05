@@ -132,3 +132,38 @@ export function fundingLink(
     detail: `received value from ${sources.get(best.from) ?? "the perimeter"} ${when} before this line (window ${windowDays} days)`,
   };
 }
+
+/** Value a perimeter account sent out: `account` paid `to` at `ts` (a sale or a transfer). */
+export type Outflow = { account: string; to: string; ts: string };
+
+/**
+ * Round trip: value went back from the perimeter to `payer` within `windowDays` after it paid at
+ * `at` ("my agent buys from yours, yours buys from mine"). The same transaction never counts: an
+ * exchange of two assets in one transaction is a trade. The earliest flow back is the evidence.
+ */
+export function roundTripLink(
+  payer: string,
+  at: string,
+  outflows: readonly Outflow[],
+  labels: ReadonlyMap<string, string>,
+  windowDays: number,
+): Evidence | null {
+  const start = toNanos(at);
+  const end = start + BigInt(windowDays) * DAY_NANOS;
+  let best: { account: string; ts: bigint } | null = null;
+  for (const o of outflows) {
+    if (o.to !== payer || o.account === payer) continue;
+    const t = toNanos(o.ts);
+    if (t <= start || t > end) continue;
+    if (!best || t < best.ts || (t === best.ts && o.account < best.account))
+      best = { account: o.account, ts: t };
+  }
+  if (!best) return null;
+  const days = (best.ts - start) / DAY_NANOS;
+  const when = days === 0n ? "less than a day" : days === 1n ? "1 day" : `${days} days`;
+  return {
+    signal: "roundTrip",
+    path: [best.account, "sent value back to", payer],
+    detail: `value went back to this payer from ${labels.get(best.account) ?? "the perimeter"} ${when} after this line (window ${windowDays} days)`,
+  };
+}
