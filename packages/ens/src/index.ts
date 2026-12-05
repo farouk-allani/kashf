@@ -7,3 +7,4 @@ export * from "./erc8004.ts";
 export * from "./entity.ts";
 export * from "./kashf-record.ts";
 export * from "./chain.ts";
+export * from "./service.ts";

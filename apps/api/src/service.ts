@@ -6,6 +6,7 @@ import { HTTPFacilitatorClient, x402ResourceServer } from "@x402/core/server";
 import { bazaarResourceServerExtension } from "@x402/extensions/bazaar";
 import { ExactHederaScheme } from "@x402/hedera/exact/server";
 import { loadConfig, type Config, type Signer } from "@kashf/core/config";
+import { ensEntityService } from "@kashf/ens";
 import { TopicCap, kashfMessagesOn, sdkSubmitter, type Submit } from "@kashf/hcs";
 import { HubCache, MirrorClient, cacheTtl } from "@kashf/mirror";
 import { loadWorkerEnv } from "@kashf/worker/books";
@@ -13,7 +14,7 @@ import type { Express } from "express";
 import { createApp } from "./app.ts";
 import { AttestationIndex } from "./attestations.ts";
 import { booksRunner, type BooksRunner } from "./books.ts";
-import { loadApiEnv, type ApiEnv } from "./env.ts";
+import { loadApiEnv, loadEnsEnv, type ApiEnv } from "./env.ts";
 import { attestPublisher } from "./hcs.ts";
 import { Quoter, type Policy } from "./quote.ts";
 
@@ -45,6 +46,7 @@ export async function composeApi(
 ): Promise<ApiService> {
   const cfg = loadConfig(processEnv, { signer: true, service: true });
   const env = loadApiEnv(processEnv);
+  const ensEnv = loadEnsEnv(processEnv, cfg.network);
   const signer = cfg.signer;
   const service = cfg.service;
   if (!signer || !service) {
@@ -117,6 +119,25 @@ export async function composeApi(
     );
   }
   const hubCache = new HubCache();
+  // ENS entity statements (T3.1): the Hedera account behind a listed EVM address is the mirror's.
+  const entities = ensEnv
+    ? ensEntityService({
+        ensRpcUrl: ensEnv.rpcUrl,
+        universalResolver: ensEnv.universalResolver,
+        accountsChainId: ensEnv.accountsChainId,
+        hederaRpcUrl: ensEnv.hederaRpcUrl,
+        hederaId: async (evm) =>
+          (await client.get<{ account?: string }>(`/api/v1/accounts/${evm}`))?.account ?? null,
+        cacheSeconds: ensEnv.cacheSeconds,
+        ...(ensEnv.writer ? { writer: ensEnv.writer } : {}),
+      })
+    : undefined;
+  if (entities) {
+    log(
+      `ENS entity statements on (accounts[${ensEnv?.accountsChainId}]); kashf record ` +
+        (entities.wallet ? `written by ${entities.wallet}` : "not written (no ENS wallet)"),
+    );
+  }
   const runner = booksEnv
     ? booksRunner({
         client,
@@ -161,6 +182,7 @@ export async function composeApi(
       }),
       attestations: index,
       webUrl: env.webPublicUrl,
+      ...(entities ? { entities } : {}),
       log,
     },
   });
