@@ -7,14 +7,21 @@ import { ExtLink } from "./ui.tsx";
 
 /**
  * Kashf's mark: a K whose lower leg has come away from the stem and is lit copper. The stem and arm
- * are the agent's own books; the detached leg is the part that came from someone else.
+ * are the agent's own books; the detached leg is the part that came from someone else. The leg
+ * mirrors the arm and stops where the arm stops, cut parallel to it with one even gap; every
+ * corner is rounded.
  */
 export function Mark({ className = "size-8" }: { className?: string }) {
   return (
     <svg viewBox="0 0 32 32" className={className} aria-hidden>
-      <rect x="4" y="5" width="5.5" height="22" fill="currentColor" />
-      <path d="M9.5 12.6 17.1 5h7.2L9.5 19.8z" fill="currentColor" />
-      <path d="M14.6 18h7.2l8.2 9h-7.2z" className="fill-copper" />
+      <path
+        d="M5.6 5L8.3 5Q9.5 5 9.5 6.2L9.5 11.7Q9.5 12.6 10.14 11.96L16.11 5.99Q17.1 5 18.5 5L22.7 5Q24.3 5 23.17 6.13L10.14 19.16Q9.5 19.8 9.5 20.7L9.5 25.8Q9.5 27 8.3 27L5.6 27Q4 27 4 25.4L4 6.6Q4 5 5.6 5Z"
+        fill="currentColor"
+      />
+      <path
+        d="M12.1 20.02L13.72 18.4Q14.71 17.41 15.7 18.4L23.31 26.01Q24.3 27 22.9 27L18.5 27Q17.1 27 16.11 26.01L12.1 22Q11.11 21.01 12.1 20.02Z"
+        className="fill-copper"
+      />
     </svg>
   );
 }
