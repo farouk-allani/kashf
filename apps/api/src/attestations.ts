@@ -34,9 +34,16 @@ export class AttestationIndex {
     this.#o = { minRefreshMs: 5000, now: () => Date.now(), ...o };
   }
 
-  /** Reads new messages, at most once per `minRefreshMs`; concurrent callers share one read. */
-  refresh(): Promise<void> {
-    if (this.#o.now() - this.#lastRefresh < this.#o.minRefreshMs) return Promise.resolve();
+  /**
+   * Reads new messages, at most once per `minRefreshMs`; concurrent callers share one read. With
+   * `force` (a paid retry check, ADR-028), it always reads, after any read already under way.
+   */
+  async refresh(o: { force?: boolean } = {}): Promise<void> {
+    if (o.force) {
+      await this.#refreshing?.catch(() => undefined);
+    } else if (this.#o.now() - this.#lastRefresh < this.#o.minRefreshMs) {
+      return;
+    }
     this.#refreshing ??= this.#read().finally(() => {
       this.#refreshing = undefined;
     });

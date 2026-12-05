@@ -64,6 +64,24 @@ describe("AttestationIndex", () => {
     );
   });
 
+  it("reads at once when forced, even within minRefreshMs", async () => {
+    const m = topic();
+    const index = new AttestationIndex({
+      client: m.client(),
+      topicId: TOPIC,
+      network: "testnet",
+      kashfAccount: KASHF,
+      now: () => 0,
+    });
+    await index.refresh();
+    m.post(TOPIC, KASHF, canonicalJSON(sampleAttest({ subject: A, hash: "d".repeat(64) })), T0 + 7);
+    await index.refresh();
+    expect(index.forAccount(A)).toHaveLength(2);
+    await Promise.all([index.refresh({ force: true }), index.refresh({ force: true })]);
+    expect(index.forAccount(A)[0]?.message.hash).toBe("d".repeat(64));
+    expect(index.forAccount(A)).toHaveLength(3);
+  });
+
   it("follows links.next across pages", async () => {
     const m = new Mirror();
     for (let i = 0; i < 205; i++) {
