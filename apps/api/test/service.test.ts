@@ -52,6 +52,19 @@ describe("composeApi", () => {
     expect(logs).toEqual([]);
   });
 
+  it("refuses to host Kashf's books on mainnet without the worker's own approval", async () => {
+    const env = {
+      ...mainnetEnv(),
+      API_MAINNET_APPROVED: "true",
+      CRON_SECRET: "s".repeat(40),
+      WORKER_INTERVAL_SECONDS: "300",
+      WORKER_MAINNET_APPROVED: "false",
+    };
+    const err = await composeApi(env, () => {}).catch((e: unknown) => e);
+    expect(err).toBeInstanceOf(MainnetNotApproved);
+    expect((err as Error).message).toContain("WORKER_MAINNET_APPROVED");
+  });
+
   it("refuses a bad environment with the names of the problems, never their values", async () => {
     const env = { ...mainnetEnv(), WEB_PUBLIC_URL: "not a url", KASHF_MAINNET_KEY: "" };
     const err = await composeApi(env, () => {}).catch((e: unknown) => e);

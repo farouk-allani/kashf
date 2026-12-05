@@ -3,6 +3,7 @@
 // Prints links and settings only, never a key.
 import { hashscanAccount, hashscanTopic } from "@kashf/core";
 import { ConfigError } from "@kashf/core/config";
+import { passSummary } from "./books.ts";
 import { MainnetNotApproved, composeApi, type ApiService } from "./service.ts";
 
 const log = (line: string) => console.error(`[api] ${line}`);
@@ -31,7 +32,27 @@ const server = api.app.listen(service.api.port, () => {
       `${service.api.rateLimitPerIpPerHour} requests/hour per IP`,
   );
 });
+// API_RUN_BOOKS=true: this process also keeps Kashf's own books (one service, one writer).
+let timer: ReturnType<typeof setTimeout> | undefined;
+const books = api.env.runBooks ? api.books : undefined;
+if (books) {
+  const loop = async () => {
+    try {
+      const s = passSummary(await books.runner.pass());
+      log(
+        `books pass: ${s.entries} ENTRY, ${s.dailies} DAILY · partial: ${s.partialDays.join(", ") || "none"} · ` +
+          `HCS slots left today: ${cap.remaining()}`,
+      );
+    } catch (err) {
+      log(`books pass failed, retrying in ${books.intervalSeconds} s: ${(err as Error).message}`);
+    }
+    timer = setTimeout(() => void loop(), books.intervalSeconds * 1000);
+  };
+  log(`Kashf's own books: a pass every ${books.intervalSeconds} s in this process`);
+  void loop();
+}
 const stop = () => {
+  if (timer) clearTimeout(timer);
   server.close();
   api.close();
 };

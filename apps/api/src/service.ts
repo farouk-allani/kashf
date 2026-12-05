@@ -7,9 +7,11 @@ import { ExactHederaScheme } from "@x402/hedera/exact/server";
 import { loadConfig, type Config, type Signer } from "@kashf/core/config";
 import { TopicCap, kashfMessagesOn, sdkSubmitter, type Submit } from "@kashf/hcs";
 import { HubCache, MirrorClient, cacheTtl } from "@kashf/mirror";
+import { loadWorkerEnv } from "@kashf/worker/books";
 import type { Express } from "express";
 import { createApp } from "./app.ts";
 import { AttestationIndex } from "./attestations.ts";
+import { booksRunner, type BooksRunner } from "./books.ts";
 import { loadApiEnv, type ApiEnv } from "./env.ts";
 import { attestPublisher } from "./hcs.ts";
 import { Quoter, type Policy } from "./quote.ts";
@@ -27,6 +29,8 @@ export type ApiService = {
   hubCache: HubCache;
   cap: TopicCap;
   submit: Submit;
+  /** Kashf's own books pass, when this process hosts it (API_RUN_BOOKS or CRON_SECRET). */
+  books: { runner: BooksRunner; intervalSeconds: number } | undefined;
   close: () => void;
 };
 
@@ -49,6 +53,14 @@ export async function composeApi(
     throw new MainnetNotApproved(
       "KASHF_NETWORK is mainnet but API_MAINNET_APPROVED is false: the mainnet API starts only " +
         "after Farouk approves the deploy and its envelope (ADR-007, T2.10).",
+    );
+  }
+  // Hosting the books pass brings the worker's own settings and its own mainnet approval.
+  const booksEnv = env.runBooks || env.cronSecret ? loadWorkerEnv(processEnv) : undefined;
+  if (booksEnv && cfg.network === "mainnet" && !booksEnv.mainnetApproved) {
+    throw new MainnetNotApproved(
+      "API_RUN_BOOKS or CRON_SECRET is set on mainnet but WORKER_MAINNET_APPROVED is false: Kashf's " +
+        "books post to the mainnet ledger only after Farouk approves it (ADR-007, T2.10).",
     );
   }
 
@@ -102,6 +114,21 @@ export async function composeApi(
     );
   }
   const hubCache = new HubCache();
+  const runner = booksEnv
+    ? booksRunner({
+        client,
+        hubCache,
+        network: cfg.network,
+        kashfAccount: signer.accountId,
+        ledgerTopic: signer.ledgerTopic,
+        usdcTokenId: cfg.usdcTokenId,
+        params: { ...cfg.books, facilitatorFeePayers: cfg.facilitatorFeePayers },
+        requestBudget: cfg.mirror.requestBudget,
+        cap,
+        submit: submitter.submit,
+        log,
+      })
+    : undefined;
 
   const app = createApp({
     trustProxy: env.trustProxy,
@@ -109,6 +136,7 @@ export async function composeApi(
     quoter,
     log,
     about: { network: cfg.network, webUrl: env.webPublicUrl },
+    books: runner && env.cronSecret ? { runner, cronSecret: env.cronSecret } : undefined,
     attestations: { index, network: cfg.network, usdcTokenId: cfg.usdcTokenId },
     statement: {
       quoter,
@@ -141,6 +169,7 @@ export async function composeApi(
     hubCache,
     cap,
     submit: submitter.submit,
+    books: runner && booksEnv ? { runner, intervalSeconds: booksEnv.intervalSeconds } : undefined,
     close: submitter.close,
   };
 }

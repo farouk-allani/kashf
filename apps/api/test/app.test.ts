@@ -64,6 +64,36 @@ describe("GET / and GET /healthz", () => {
   });
 });
 
+describe("loadApiEnv: hosting Kashf's own books (optional)", () => {
+  const base = {
+    WEB_PUBLIC_URL: "https://kashf.example",
+    API_TRUST_PROXY: "1",
+    API_MAINNET_APPROVED: "false",
+  };
+  it("is off when the names are absent or empty", () => {
+    expect(loadApiEnv(base)).toMatchObject({ runBooks: false, cronSecret: undefined });
+    expect(loadApiEnv({ ...base, API_RUN_BOOKS: "", CRON_SECRET: "" })).toMatchObject({
+      runBooks: false,
+      cronSecret: undefined,
+    });
+  });
+  it("reads API_RUN_BOOKS and a long CRON_SECRET, and refuses a short one by name only", () => {
+    const secret = "s".repeat(40);
+    expect(loadApiEnv({ ...base, API_RUN_BOOKS: "true", CRON_SECRET: secret })).toMatchObject({
+      runBooks: true,
+      cronSecret: secret,
+    });
+    let err: ConfigError | undefined;
+    try {
+      loadApiEnv({ ...base, CRON_SECRET: "short-secret" });
+    } catch (e) {
+      err = e as ConfigError;
+    }
+    expect(err?.problems).toEqual(["CRON_SECRET: must be at least 32 characters"]);
+    expect(err?.message).not.toContain("short-secret");
+  });
+});
+
 describe("loadApiEnv", () => {
   it("reads the page URL, the proxy count and the mainnet approval", () => {
     const env = { WEB_PUBLIC_URL: "https://kashf.example/", API_TRUST_PROXY: "1" };
@@ -71,6 +101,8 @@ describe("loadApiEnv", () => {
       webPublicUrl: "https://kashf.example",
       trustProxy: 1,
       mainnetApproved: false,
+      runBooks: false,
+      cronSecret: undefined,
     });
     expect(loadApiEnv({ ...env, API_MAINNET_APPROVED: "true" }).mainnetApproved).toBe(true);
   });

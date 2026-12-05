@@ -6,6 +6,7 @@ import { sendError } from "./http.ts";
 import type { Quoter } from "./quote.ts";
 import { RateLimiter, rateLimit } from "./rate-limit.ts";
 import type { AttestationIndex } from "./attestations.ts";
+import { booksRoutes, type BooksRunner } from "./books.ts";
 import { aboutRoutes, type About } from "./routes/about.ts";
 import { attestationRoutes } from "./routes/attestations.ts";
 import { badgeRoutes } from "./routes/badge.ts";
@@ -24,6 +25,8 @@ export type AppOptions = {
   statement?: StatementRouteOptions;
   /** GET / (what this Kashf is, its routes) and GET /healthz. */
   about?: About;
+  /** GET /internal/books for a serverless host's cron (CRON_SECRET), T2.10. */
+  books?: { runner: BooksRunner; cronSecret: string };
   /** GET /v1/attestations/:account and the badge. */
   attestations?: { index: AttestationIndex; network: Network; usdcTokenId: string };
   /** Where unexpected errors are reported (never with a key: none reaches a request). */
@@ -45,6 +48,7 @@ export function createApp(o: AppOptions): Express {
     attestationRoutes(router, o.attestations);
     badgeRoutes(router, o.attestations);
   }
+  if (o.books) booksRoutes(router, { ...o.books, log: o.log ?? console.error });
   app.use(router);
 
   app.use((_req, res) => {

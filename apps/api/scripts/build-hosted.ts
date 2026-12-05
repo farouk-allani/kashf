@@ -53,9 +53,12 @@ writeFileSync(
   )}\n`,
 );
 writeFileSync(join(funcDir, "package.json"), `${JSON.stringify({ type: "module" })}\n`);
+// The host's cron runs Kashf's own books pass once a day (Hobby allows one run a day), shortly
+// after UTC midnight so the day's DAILY closes; the route answers only with CRON_SECRET set.
+const crons = [{ path: "/internal/books", schedule: "5 0 * * *" }];
 writeFileSync(
   join(output, "config.json"),
-  `${JSON.stringify({ version: 3, routes: [{ src: "/(.*)", dest: "/api" }] }, null, 2)}\n`,
+  `${JSON.stringify({ version: 3, routes: [{ src: "/(.*)", dest: "/api" }], crons }, null, 2)}\n`,
 );
 
 const bundle = readFileSync(join(funcDir, "index.mjs"), "utf8");

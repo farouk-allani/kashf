@@ -15,9 +15,33 @@ const ApiEnvSchema = z.object({
    * Farouk has approved the deploy and its envelope (T2.10) and set this to true.
    */
   API_MAINNET_APPROVED: text.pipe(z.enum(["true", "false"], { error: "must be true or false" })),
+  /**
+   * Optional (absent: false). On a long-running host, the API process also runs Kashf's own books
+   * pass every WORKER_INTERVAL_SECONDS (T2.10): one service, one writer, an exact daily HCS cap.
+   */
+  API_RUN_BOOKS: z
+    .string()
+    .trim()
+    .optional()
+    .pipe(z.enum(["true", "false", ""], { error: "must be true or false" }).optional()),
+  /**
+   * Optional (absent: off). On a serverless host, its cron calls GET /internal/books with
+   * `Authorization: Bearer <CRON_SECRET>` (Vercel sends it when the project has this variable).
+   */
+  CRON_SECRET: z
+    .string()
+    .trim()
+    .optional()
+    .refine((v) => !v || v.length >= 32, "must be at least 32 characters"),
 });
 
-export type ApiEnv = { webPublicUrl: string; trustProxy: number; mainnetApproved: boolean };
+export type ApiEnv = {
+  webPublicUrl: string;
+  trustProxy: number;
+  mainnetApproved: boolean;
+  runBooks: boolean;
+  cronSecret: string | undefined;
+};
 
 export function loadApiEnv(env: Record<string, string | undefined>): ApiEnv {
   const r = ApiEnvSchema.safeParse(env);
@@ -35,5 +59,7 @@ export function loadApiEnv(env: Record<string, string | undefined>): ApiEnv {
     webPublicUrl: r.data.WEB_PUBLIC_URL.replace(/\/+$/, ""),
     trustProxy: r.data.API_TRUST_PROXY,
     mainnetApproved: r.data.API_MAINNET_APPROVED === "true",
+    runBooks: r.data.API_RUN_BOOKS === "true",
+    cronSecret: r.data.CRON_SECRET || undefined,
   };
 }

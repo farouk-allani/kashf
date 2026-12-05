@@ -226,6 +226,9 @@ importers:
       '@kashf/mirror':
         specifier: workspace:*
         version: link:../../packages/mirror
+      '@kashf/worker':
+        specifier: workspace:*
+        version: link:../worker
       '@x402/core':
         specifier: 2.32.0
         version: 2.32.0

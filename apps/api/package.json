@@ -18,6 +18,7 @@
     "@kashf/core": "workspace:*",
     "@kashf/hcs": "workspace:*",
     "@kashf/mirror": "workspace:*",
+    "@kashf/worker": "workspace:*",
     "@x402/core": "2.32.0",
     "@x402/express": "2.32.0",
     "@x402/hedera": "2.32.0",

@@ -4,6 +4,9 @@
   "private": true,
   "description": "Kashf's own books: daily and after each sale, posted to its HCS ledger.",
   "type": "module",
+  "exports": {
+    "./books": "./src/books.ts"
+  },
   "scripts": {
     "typecheck": "tsc",
     "test": "vitest run --passWithNoTests",
