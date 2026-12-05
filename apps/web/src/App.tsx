@@ -1,7 +1,7 @@
 import type { Network } from "@kashf/core";
 import { useCallback, useEffect, useState } from "react";
 import { Flutes, Footer, Header, TopBar } from "./components/Shell.tsx";
-import { CheckForm, CheckSection, useAttestations } from "./components/Check.tsx";
+import { CheckForm, CheckSection, useAttestations, type Target } from "./components/Check.tsx";
 import { BooksCard, OwnBooksSection, useOwnBooks } from "./components/OwnBooks.tsx";
 import { StudySection, VerifySection } from "./components/Study.tsx";
 import { Kicker } from "./components/ui.tsx";
@@ -31,11 +31,33 @@ function usePageState(config: WebConfig) {
     (account: string | null) => setState((s) => ({ ...s, account, name: null })),
     [],
   );
-  return { network, account: state.account, setNetwork, setAccount };
+  const setTarget = useCallback(
+    (t: Target) =>
+      setState((s) =>
+        "name" in t
+          ? { ...s, account: null, name: t.name }
+          : { ...s, account: t.account, name: null },
+      ),
+    [],
+  );
+  const setNetworkName = useCallback(
+    (n: Network, name: string) => setState({ network: n, account: null, name }),
+    [],
+  );
+  return {
+    network,
+    account: state.account,
+    name: state.name,
+    setNetwork,
+    setAccount,
+    setTarget,
+    setNetworkName,
+  };
 }
 
 function Page({ config }: { config: WebConfig }) {
-  const { network, account, setNetwork, setAccount } = usePageState(config);
+  const { network, account, name, setNetwork, setAccount, setTarget, setNetworkName } =
+    usePageState(config);
   const books = useOwnBooks(config, network);
   const attestations = useAttestations(config, network);
   const net = config.networks[network];
@@ -60,13 +82,31 @@ function Page({ config }: { config: WebConfig }) {
                 Kashf keeps an AI agent's books on Hedera and shows which revenue came from someone
                 else.
               </p>
-              <CheckForm account={account} onCheck={setAccount} attestations={attestations.data} />
+              <CheckForm
+                current={name ?? account}
+                onCheck={(t) => {
+                  // The demo entity lists its accounts on testnet: show it there.
+                  if ("name" in t && t.name === config.ens?.demoName && config.networks.testnet) {
+                    setNetworkName("testnet", t.name);
+                  } else setTarget(t);
+                }}
+                attestations={attestations.data}
+                demoName={config.ens?.demoName ?? null}
+                ensOn={config.ens !== null}
+              />
             </div>
             <BooksCard query={books} net={net} />
           </div>
         </section>
         <OwnBooksSection query={books} net={net} />
-        <CheckSection config={config} net={net} account={account} onCheck={setAccount} />
+        <CheckSection
+          config={config}
+          net={net}
+          account={account}
+          name={name}
+          onCheck={setAccount}
+          onNetwork={setNetworkName}
+        />
         <StudySection />
         <VerifySection net={net} />
       </main>

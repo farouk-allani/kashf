@@ -1,13 +1,8 @@
 // Schedule 2: check an agent. Account → Kashf's latest ATTEST for it on HCS → the same facts from the
-// mirror node → the statement rebuilt in this browser → hash compared → its columns. Only attested
-// accounts are shown (ADR-005): an account that never paid gets the sentence that says so.
-import {
-  AccountId,
-  hashscanAtTimestamp,
-  hashscanTopic,
-  hashscanTx,
-  type Network,
-} from "@kashf/core";
+// mirror node → the statement rebuilt in this browser → hash compared → its columns. An ENS name goes
+// through EntityCheck (find → verify → pay) first. Only attested accounts are shown (ADR-005): an
+// account that never paid gets the sentence that says so.
+import { hashscanAtTimestamp, hashscanTopic, hashscanTx, type Network } from "@kashf/core";
 import { useQuery } from "@tanstack/react-query";
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import type { NetworkConfig, WebConfig } from "../config.ts";
@@ -24,7 +19,8 @@ import {
   type Verification,
 } from "../data/rebuild.ts";
 import { shortHash, showDate, showDateTime } from "../lib/format.ts";
-import { quoteUrl } from "../lib/url.ts";
+import { parseTarget, quoteUrl } from "../lib/url.ts";
+import { EntityCheck } from "./EntityCheck.tsx";
 import { StatementView } from "./StatementView.tsx";
 import { Amount, DoubleRule, ExtLink, Kicker, Notice, Schedule, Skeleton } from "./ui.tsx";
 
@@ -53,27 +49,34 @@ function recentSubjects(list: AttestationList | undefined, n: number): StoredAtt
   return out;
 }
 
+export type Target = { account: string } | { name: string };
+
 export function CheckForm({
-  account,
+  current,
   onCheck,
   attestations,
+  demoName,
+  ensOn,
 }: {
-  account: string | null;
-  onCheck: (account: string) => void;
+  current: string | null;
+  onCheck: (target: Target) => void;
   attestations: AttestationList | undefined;
+  /** The labelled demo entity's ENS name, offered as an example. */
+  demoName: string | null;
+  ensOn: boolean;
 }) {
-  const [value, setValue] = useState(account ?? "");
+  const [value, setValue] = useState(current ?? "");
   const [invalid, setInvalid] = useState(false);
-  useEffect(() => setValue(account ?? ""), [account]);
+  useEffect(() => setValue(current ?? ""), [current]);
   const submit = (e: FormEvent) => {
     e.preventDefault();
-    const v = value.trim();
-    if (!AccountId.safeParse(v).success) {
+    const t = parseTarget(value);
+    if (!t || ("name" in t && !ensOn)) {
       setInvalid(true);
       return;
     }
     setInvalid(false);
-    onCheck(v);
+    onCheck(t);
   };
   const recent = recentSubjects(attestations, 3);
   return (
@@ -89,10 +92,10 @@ export function CheckForm({
             id="account"
             value={value}
             onChange={(e) => setValue(e.target.value)}
-            placeholder="Hedera account, 0.0.x"
+            placeholder={ensOn ? "0.0.x or an ENS name" : "Hedera account, 0.0.x"}
             spellCheck={false}
             autoComplete="off"
-            inputMode="decimal"
+            autoCapitalize="none"
             className="min-w-0 flex-1 rounded-full bg-transparent py-2.5 pl-4 pr-2 font-mono text-[1rem] text-paper placeholder:text-faint focus:outline-none"
           />
           <button
@@ -104,18 +107,32 @@ export function CheckForm({
         </div>
         <p className={`mt-2 pl-4 text-[0.8rem] ${invalid ? "text-col-related" : "text-faint"}`}>
           {invalid
-            ? "Enter a Hedera account ID: shard.realm.number."
-            : "Rebuilds its latest Kashf statement in this browser and compares the hash."}
+            ? ensOn
+              ? "Enter a Hedera account ID (shard.realm.number) or an ENS name."
+              : "Enter a Hedera account ID: shard.realm.number."
+            : ensOn
+              ? "A name is read live from ENS: find, verify, pay. Then its latest Kashf statement is rebuilt here."
+              : "Rebuilds its latest Kashf statement in this browser and compares the hash."}
         </p>
       </form>
-      {recent.length > 0 && (
+      {(recent.length > 0 || (ensOn && demoName)) && (
         <div className="mt-5 flex flex-wrap items-center gap-2 text-[0.8rem]">
-          <span className="text-faint">Recently attested:</span>
+          <span className="text-faint">Try:</span>
+          {ensOn && demoName && (
+            <button
+              type="button"
+              onClick={() => onCheck({ name: demoName })}
+              className="rounded-full border border-copper/70 px-3 py-1 font-mono text-[0.75rem] text-paper transition-colors hover:border-copper hover:text-copper"
+              title="demo entity (testnet + Sepolia)"
+            >
+              {demoName} <span className="text-faint">· demo entity</span>
+            </button>
+          )}
           {recent.map((a) => (
             <button
               key={a.message.subject}
               type="button"
-              onClick={() => onCheck(a.message.subject)}
+              onClick={() => onCheck({ account: a.message.subject })}
               className="rounded-full border border-rule px-3 py-1 font-mono text-[0.75rem] text-muted transition-colors hover:border-copper hover:text-paper"
             >
               {a.message.subject}
@@ -179,18 +196,22 @@ export function CheckSection({
   config,
   net,
   account,
+  name,
   onCheck,
+  onNetwork,
 }: {
   config: WebConfig;
   net: NetworkConfig;
   account: string | null;
+  name: string | null;
   onCheck: (account: string) => void;
+  onNetwork: (network: Network, name: string) => void;
 }) {
   const { query, step, attestations } = useCheck(config, net.network, account);
   const ref = useRef<HTMLDivElement>(null);
   useEffect(() => {
-    if (account) ref.current?.scrollIntoView({ behavior: "smooth", block: "start" });
-  }, [account]);
+    if (account || name) ref.current?.scrollIntoView({ behavior: "smooth", block: "start" });
+  }, [account, name]);
   return (
     <section ref={ref} className="mx-auto max-w-[1240px] scroll-mt-20 px-6 pt-24 sm:px-8">
       <Schedule
@@ -204,7 +225,15 @@ export function CheckSection({
         }
       />
       <div className="mt-10">
-        {!account ? (
+        {name ? (
+          <EntityCheck
+            config={config}
+            net={net}
+            name={name}
+            attestations={{ data: attestations.data, error: attestations.error }}
+            onNetwork={onNetwork}
+          />
+        ) : !account ? (
           <Idle
             attestations={attestations.data}
             pending={attestations.isPending}
@@ -353,7 +382,7 @@ function groups(hash: string): string[] {
   return hash.match(/.{1,4}/g) ?? [];
 }
 
-function Result({ v, net }: { v: Verification; net: NetworkConfig }) {
+export function Result({ v, net }: { v: Verification; net: NetworkConfig }) {
   const a = v.attest.message;
   const usdc = net.usdcTokenId;
   const published = groups(a.hash);
@@ -363,7 +392,8 @@ function Result({ v, net }: { v: Verification; net: NetworkConfig }) {
       <div className="grid gap-10 lg:grid-cols-[1.05fr_1fr]">
         <div>
           <Kicker>
-            {a.subject} · {showDate(a.from)} → {showDate(a.to)}
+            {a.entity ? `${a.entity} · paid by ${a.subject}` : a.subject} · {showDate(a.from)} →{" "}
+            {showDate(a.to)}
           </Kicker>
           <p className="mt-4 type-display text-[3.4rem] leading-[1.02]">
             {v.equal ? (
