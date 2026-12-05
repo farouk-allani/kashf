@@ -154,3 +154,53 @@ describe("gatherStatementInput", () => {
     ).rejects.toThrow("not an account ID");
   });
 });
+
+// The swap from the event's Discord, end to end: mirror stand-in → gatherer → engine (T3.6).
+describe("a swap between two agents", () => {
+  const PEER = "0.0.6401"; // opened by the hub: no creation link to the subject
+
+  function swapWorld(first: "peer pays" | "subject pays"): World {
+    const w = new World().account(HUB, { creator: null, at: T - 900 * DAY });
+    for (let i = 0; i < 6; i++)
+      w.account(`0.0.69${10 + i}`, { creator: HUB, at: T - 800 * DAY + i });
+    w.account(OWNER, { creator: HUB, at: T - 700 * DAY })
+      .account(SUBJECT, { creator: OWNER, at: T - 30 * DAY })
+      .account(PEER, { creator: HUB, at: T - 600 * DAY })
+      .account(FACILITATOR, { creator: null, at: T - 900 * DAY });
+    const sale = (at: number, buyer: string, seller: string) =>
+      w.tx({
+        payer: FACILITATOR,
+        at,
+        tokens: [
+          [USDC, buyer, -30_000],
+          [USDC, seller, 30_000],
+        ],
+      });
+    const [a, b] = first === "peer pays" ? [PEER, SUBJECT] : [SUBJECT, PEER];
+    sale(T + DAY, a, b);
+    sale(T + 3 * DAY, b, a);
+    return w;
+  }
+
+  const sold = async (w: World) => {
+    const { input } = await gather(w);
+    expect(input.partial).toBeUndefined();
+    const s = buildStatement(input);
+    return s.lines.filter((l) => l.dir === "in" && l.counterparty === PEER);
+  };
+
+  it("peer buys first, the subject buys back 2 days later: the sale is related by round trip", async () => {
+    const [line] = await sold(swapWorld("peer pays"));
+    expect(line?.column).toBe("related");
+    expect(line?.evidence.map((e) => e.signal)).toEqual(["roundTrip"]);
+  });
+
+  it("subject buys first, the peer buys 2 days later: the funding scan finds it", async () => {
+    const w = swapWorld("subject pays");
+    const { input } = await gather(w);
+    expect(input.facts.fundingInto[PEER]).toEqual([{ from: SUBJECT, ts: ts(T + DAY) }]);
+    const [line] = await sold(w);
+    expect(line?.column).toBe("related");
+    expect(line?.evidence.map((e) => e.signal)).toEqual(["funding"]);
+  });
+});
