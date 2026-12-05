@@ -9,7 +9,8 @@
   },
   "scripts": {
     "typecheck": "tsc",
-    "test": "vitest run --passWithNoTests"
+    "test": "vitest run --passWithNoTests",
+    "supplier-check": "node --env-file=../../.env scripts/supplier-check.ts"
   },
   "dependencies": {
     "@kashf/books": "workspace:*",
