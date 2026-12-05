@@ -4,7 +4,6 @@ import {
   DEMO_MEMO,
   columnsView,
   findFlow,
-  hashscanTxId,
   missingColumns,
   type MirrorTransfer,
 } from "../src/demo.ts";
@@ -63,15 +62,6 @@ describe("findFlow", () => {
   it("ignores a failed transaction", () => {
     const failed = { ...sale, result: "INSUFFICIENT_PAYER_BALANCE" };
     expect(findFlow([failed], { feePayer: FACILITATOR, from: BUYER, to: SELLER })).toBeUndefined();
-  });
-});
-
-describe("hashscanTxId", () => {
-  it("turns a mirror ID into HashScan's form", () => {
-    expect(hashscanTxId(`${TREASURY}-1796400000-000000001`)).toBe(
-      `${TREASURY}@1796400000.000000001`,
-    );
-    expect(() => hashscanTxId("nope")).toThrow();
   });
 });
 

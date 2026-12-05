@@ -40,13 +40,6 @@ export function findFlow(txs: readonly MirrorTransfer[], f: Flow): MirrorTransfe
   });
 }
 
-/** Mirror `0.0.x-seconds-nanos` → HashScan's `0.0.x@seconds.nanos`. */
-export function hashscanTxId(mirrorId: string): string {
-  const m = /^(\d+\.\d+\.\d+)-(\d+)-(\d+)$/.exec(mirrorId);
-  if (!m) throw new Error(`not a mirror transaction ID: ${mirrorId}`);
-  return `${m[1]}@${m[2]}.${m[3]}`;
-}
-
 export const DEMO_COLUMNS: readonly Column[] = ["external", "related", "internal", "owner", "cost"];
 
 export type ColumnView = {
