@@ -411,7 +411,17 @@ importers:
         specifier: workspace:*
         version: link:../core
 
-  packages/note: {}
+  packages/note:
+    dependencies:
+      '@kashf/books':
+        specifier: workspace:*
+        version: link:../books
+      '@kashf/core':
+        specifier: workspace:*
+        version: link:../core
+      '@kashf/mirror':
+        specifier: workspace:*
+        version: link:../mirror
 
   packages/policy: {}
 
