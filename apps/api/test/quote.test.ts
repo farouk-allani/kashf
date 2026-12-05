@@ -142,3 +142,52 @@ describe("GET /v1/quote", () => {
     expect(ErrorBody.parse(await r.json()).error).toBe("wind_down");
   });
 });
+
+describe("Quoter: an entity's perimeter (T3.1)", () => {
+  const TREASURY = "0.0.5002";
+  const quoter = (m: Mirror) =>
+    new Quoter({
+      client: m.client(),
+      network: "testnet",
+      usdcTokenId: USDC,
+      price: PRICE,
+      acceptHbar: true,
+      policy: () => ({ state: "Healthy", priceFactor: 1 }),
+      now: () => NOW_MS,
+    });
+  const period = { from: "1796342400.000000000", to: "1796385600.000000000" };
+
+  it("counts every declared account's transactions, a shared one once", async () => {
+    const m = world();
+    m.world.account(TREASURY, { creator: OTHER, at: T0 - 30_000 });
+    // One transfer between the two declared accounts, and one of the treasury's own.
+    m.world.tx({
+      payer: TREASURY,
+      at: T0 + 300,
+      hbar: [
+        [TREASURY, -2],
+        [SUBJECT, 2],
+      ],
+    });
+    m.world.tx({
+      payer: OTHER,
+      at: T0 + 400,
+      hbar: [
+        [OTHER, -1],
+        [TREASURY, 1],
+      ],
+    });
+    const alone = await quoter(m).quote({ account: SUBJECT, ...period });
+    const entity = await quoter(m).quote({ account: SUBJECT, ...period, accounts: [TREASURY] });
+    expect("transactions" in alone && alone.transactions).toBe(4);
+    expect("transactions" in entity && entity.transactions).toBe(5);
+  });
+
+  it("refuses a perimeter with an account the mirror node does not know", async () => {
+    const q = await quoter(world()).quote({ account: SUBJECT, ...period, accounts: ["0.0.5999"] });
+    expect(q).toEqual({
+      refused: "unknown_account",
+      message: "Account 0.0.5999 was not found on Hedera testnet.",
+    });
+  });
+});

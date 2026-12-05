@@ -80,8 +80,18 @@ export class Quoter {
     return this.#o.policy();
   }
 
-  async quote(q: { account: string; from: string; to: string }): Promise<Quote | QuoteRefusal> {
-    const key = `${q.account}|${q.from}|${q.to}`;
+  /**
+   * `accounts`: an entity's perimeter (T3.1). The work is every transaction of every account in it,
+   * each counted once; absent, the account alone.
+   */
+  async quote(q: {
+    account: string;
+    from: string;
+    to: string;
+    accounts?: readonly string[];
+  }): Promise<Quote | QuoteRefusal> {
+    const accounts = [...new Set([q.account, ...(q.accounts ?? [])])].sort();
+    const key = `${accounts.join(",")}|${q.from}|${q.to}`;
     const now = this.#now();
     const hit = this.#cache.get(key);
     if (hit && hit.expires > now) return hit.quote;
@@ -93,21 +103,26 @@ export class Quoter {
         message: `The period must start at least ${PERIOD_END_MARGIN_SECONDS} seconds ago.`,
       };
     }
-    const info = await accountInfo(this.#o.client, q.account);
-    if (!info) {
-      return {
-        refused: "unknown_account",
-        message: `Account ${q.account} was not found on Hedera ${this.#o.network}.`,
-      };
+    const txIds = new Set<string>();
+    for (const account of accounts) {
+      const info = await accountInfo(this.#o.client, account);
+      if (!info) {
+        return {
+          refused: "unknown_account",
+          message: `Account ${account} was not found on Hedera ${this.#o.network}.`,
+        };
+      }
+      const txs = await periodTransactions(this.#o.client, {
+        account,
+        createdTimestamp: info.created_timestamp,
+        from: q.from,
+        to,
+      });
+      for (const t of txs.items) txIds.add(`${t.transaction_id}|${t.consensus_timestamp}`);
     }
-    const txs = await periodTransactions(this.#o.client, {
-      account: q.account,
-      createdTimestamp: info.created_timestamp,
-      from: q.from,
-      to,
-    });
+    const transactions = txIds.size;
     const policy = this.#o.policy();
-    const usdcMicro = usdcPrice(txs.items.length, this.#o.price, policy.priceFactor);
+    const usdcMicro = usdcPrice(transactions, this.#o.price, policy.priceFactor);
     const pay = [{ asset: this.#o.usdcTokenId, amount: usdcMicro.toString() }];
     if (this.#o.acceptHbar && this.#o.network === "mainnet") {
       pay.push({ asset: HBAR, amount: (await this.#tinybars(usdcMicro)).toString() });
@@ -116,7 +131,7 @@ export class Quoter {
       account: q.account,
       network: this.#o.network,
       period: { from: q.from, to },
-      transactions: txs.items.length,
+      transactions,
       usdcMicro,
       usd: formatUsd(usdcMicro),
       pay,
