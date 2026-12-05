@@ -106,13 +106,15 @@
 }
 
 /* The highlighter: copper sweeps across, the words turn ink as they are uncovered (kashf: an
-   uncovering). Still for readers who prefer reduced motion. */
+   uncovering). Rounded like the rest of the page: the copper fills the whole line box so the radius
+   shows on all four corners. Still for readers who prefer reduced motion. */
 .marker {
   color: var(--color-ink);
   background-image: linear-gradient(var(--color-copper), var(--color-copper));
   background-repeat: no-repeat;
-  background-position: 0 64%;
-  background-size: 100% 80%;
+  background-position: 0 0;
+  background-size: 100% 100%;
+  border-radius: 0.16em;
   padding: 0 0.14em;
   margin: 0 -0.04em;
   -webkit-box-decoration-break: clone;
@@ -121,11 +123,11 @@
 }
 @keyframes kashf-marker {
   from {
-    background-size: 0% 80%;
+    background-size: 0% 100%;
     color: var(--color-copper);
   }
   to {
-    background-size: 100% 80%;
+    background-size: 100% 100%;
     color: var(--color-ink);
   }
 }
