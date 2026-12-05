@@ -3,10 +3,16 @@
 import type { Network } from "@kashf/core";
 import type { Router } from "express";
 
-export type About = { network: Network; webUrl: string };
+export type About = {
+  network: Network;
+  webUrl: string;
+  /** The x402 facilitator that settles this network's payments (its host is named). */
+  facilitatorUrl: string;
+};
 
 export function aboutRoutes(router: Router, o: About): void {
   const example = "<your-account>";
+  const facilitator = new URL(o.facilitatorUrl).host;
   router.get("/", (_req, res) => {
     res.json({
       name: "Kashf",
@@ -15,8 +21,8 @@ export function aboutRoutes(router: Router, o: About): void {
       network: o.network,
       pay:
         o.network === "mainnet"
-          ? "USDC or HBAR on Hedera mainnet, over x402 (Blocky402)"
-          : "testnet USDC on Hedera testnet, over x402 (Blocky402)",
+          ? `USDC or HBAR on Hedera mainnet, over x402, settled by ${facilitator}`
+          : `testnet USDC on Hedera testnet, over x402, settled by ${facilitator}`,
       page: o.webUrl,
       routes: [
         {

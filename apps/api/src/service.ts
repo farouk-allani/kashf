@@ -135,7 +135,7 @@ export async function composeApi(
     rateLimitPerHour: service.api.rateLimitPerIpPerHour,
     quoter,
     log,
-    about: { network: cfg.network, webUrl: env.webPublicUrl },
+    about: { network: cfg.network, webUrl: env.webPublicUrl, facilitatorUrl: cfg.facilitatorUrl },
     ...(env.marketChallenge ? { marketChallenge: env.marketChallenge } : {}),
     books: runner && env.cronSecret ? { runner, cronSecret: env.cronSecret } : undefined,
     attestations: { index, network: cfg.network, usdcTokenId: cfg.usdcTokenId },

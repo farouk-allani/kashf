@@ -90,7 +90,11 @@ describe("loadApiEnv: MARKET_CHALLENGE (optional, T2.15)", () => {
 describe("GET / and GET /healthz", () => {
   let s: Awaited<ReturnType<typeof serve>>;
   beforeAll(async () => {
-    const about = { network: "testnet" as const, webUrl: "https://kashf.example" };
+    const about = {
+      network: "testnet" as const,
+      webUrl: "https://kashf.example",
+      facilitatorUrl: "https://facilitator.example/x402",
+    };
     s = await serve(createApp({ trustProxy: 0, rateLimitPerHour: 100, about, log: () => {} }));
   });
   afterAll(() => s.close());
@@ -107,6 +111,9 @@ describe("GET / and GET /healthz", () => {
     expect(body.name).toBe("Kashf");
     expect(body.network).toBe("testnet");
     expect(body.page).toBe("https://kashf.example");
+    expect((body as unknown as { pay: string }).pay).toBe(
+      "testnet USDC on Hedera testnet, over x402, settled by facilitator.example",
+    );
     expect(body.routes.filter((x) => x.paid).map((x) => x.route)).toEqual(["POST /v1/statement"]);
     expect(body.routes[0]?.route).toContain("network=testnet");
   });
