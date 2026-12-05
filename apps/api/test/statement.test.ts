@@ -193,6 +193,15 @@ describe("POST /v1/statement", () => {
         type: "object",
         required: ["account", "from", "to", "network"],
       });
+      // Agents build the call from the schema: it says whose account and which date format.
+      const props = (
+        bazaar?.schema.properties.input.properties.body as {
+          properties: Record<string, { description?: string }>;
+        }
+      ).properties;
+      expect(props["account"]?.description).toMatch(/payer's own account/);
+      expect(props["from"]?.description).toMatch(/time zone/);
+      expect(props["to"]?.description).toMatch(/time zone/);
     });
 
     it("declares nothing when no example input is set", async () => {

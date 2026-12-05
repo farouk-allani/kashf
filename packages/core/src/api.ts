@@ -55,11 +55,20 @@ export type QuoteResponse = z.infer<typeof QuoteResponse>;
  */
 export const StatementRequest = z
   .strictObject({
-    account: AccountId,
-    from: PeriodBound,
-    to: PeriodBound,
-    network: Network,
-    ens: EntityName.optional(),
+    // The descriptions reach agents through the route's discovery schema (T2.15): say it plainly.
+    account: AccountId.describe(
+      "The Hedera account to be booked (shard.realm.num). It must be the payer's own account: " +
+        "the payment must come from this account, or the call is refused before anything is charged.",
+    ),
+    from: PeriodBound.describe(
+      "Start of the period: an ISO 8601 date-time with a time zone (e.g. 2026-12-01T00:00:00Z).",
+    ),
+    to: PeriodBound.describe(
+      "End of the period: an ISO 8601 date-time with a time zone, after `from`; " +
+        "an end later than now is covered up to now.",
+    ),
+    network: Network.describe("The Hedera network of the account: mainnet or testnet."),
+    ens: EntityName.optional().describe("Not available yet: leave it out."),
   })
   .refine(periodOrder, PERIOD_MESSAGE);
 export type StatementRequest = z.infer<typeof StatementRequest>;
