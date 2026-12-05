@@ -8,7 +8,7 @@ import {
   compareStrings,
   type Line,
 } from "@kashf/core";
-import { classifyLines, type ClassifiedLine } from "./columns.ts";
+import { classifyLines, outflowsOf, type ClassifiedLine } from "./columns.ts";
 import { distinctCustomers } from "./customers.ts";
 import type { PerimeterInput, StatementInput } from "./input.ts";
 import { extractLines } from "./lines.ts";
@@ -61,16 +61,25 @@ export function buildStatement(input: StatementInput): Statement {
   const facilitators = [...new Set(input.params.facilitatorFeePayers)].sort(compareStrings);
   const { hops, hubMin, fundingWindowDays } = input.params;
 
-  const raw = extractLines(input.transactions, {
+  const ctx = {
     perimeter: new Set(accounts),
     facilitators: new Set(facilitators),
     period: input.period,
     asOf: input.asOf,
+  };
+  const raw = extractLines(input.transactions, ctx);
+  // A round trip may end after the period: payments out up to asOf count (never past it).
+  const untilAsOf = extractLines(input.transactions, {
+    ...ctx,
+    period: { from: input.period.from, to: input.asOf },
   });
-  const classified = classifyLines(raw, { subject: input.subject, accounts }, input.facts, {
-    hops,
-    fundingWindowDays,
-  });
+  const classified = classifyLines(
+    raw,
+    { subject: input.subject, accounts },
+    input.facts,
+    { hops, fundingWindowDays },
+    outflowsOf(untilAsOf),
+  );
 
   return Statement.parse({
     v: STATEMENT_VERSION,

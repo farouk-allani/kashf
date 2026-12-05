@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { classifyLines, fundingSources, type Perimeter } from "../src/columns.ts";
+import { classifyLines, fundingSources, outflowsOf, type Perimeter } from "../src/columns.ts";
 import type { Facts } from "../src/input.ts";
 import type { RawLine } from "../src/lines.ts";
 import { DAY, SUBJECT, T0, TREASURY, USDC, emptyFacts, ts } from "./build.ts";
@@ -30,6 +30,50 @@ const columnOf = (l: RawLine, facts: Facts = emptyFacts(), p: Perimeter = solo) 
   classifyLines([l], p, facts, params)[0];
 
 describe("classifyLines", () => {
+  describe("round trip", () => {
+    const paidBack = (secs: number) =>
+      line({ dir: "out", counterparty: PAYER, ts: ts(secs), tx: `${SUBJECT}-${secs}-000000000` });
+
+    it("puts a sale in related when the subject paid the payer back within 7 days", () => {
+      const lines = [line({}), paidBack(T0 + 13 * DAY)];
+      const [sale, back] = classifyLines(lines, solo, emptyFacts(), params);
+      expect(sale?.column).toBe("related");
+      expect(sale?.evidence).toEqual([
+        {
+          signal: "roundTrip",
+          path: [SUBJECT, "sent value back to", PAYER],
+          detail:
+            "value went back to this payer from the subject 3 days after this line (window 7 days)",
+        },
+      ]);
+      // The payment back stays a cost and carries no round-trip evidence of its own.
+      expect(back).toMatchObject({ column: "cost", evidence: [] });
+    });
+
+    it("leaves the sale external when the payment back came 8 days later", () => {
+      const lines = [line({}), paidBack(T0 + 18 * DAY)];
+      expect(classifyLines(lines, solo, emptyFacts(), params)[0]?.column).toBe("external");
+    });
+
+    it("counts a payment back that is only in the outflows (after the period's end)", () => {
+      const after = outflowsOf([paidBack(T0 + 11 * DAY)]);
+      const [sale] = classifyLines([line({})], solo, emptyFacts(), params, after);
+      expect(sale?.evidence.map((e) => e.signal)).toEqual(["roundTrip"]);
+    });
+
+    it("names a declared account that paid the payer back", () => {
+      const p: Perimeter = { subject: SUBJECT, accounts: [SUBJECT, TREASURY] };
+      const back = { ...paidBack(T0 + 11 * DAY), account: TREASURY };
+      const [sale] = classifyLines([line({}), back], p, emptyFacts(), params);
+      expect(sale?.evidence[0]?.detail).toContain("from a declared account 1 day after");
+    });
+
+    it("moves a plain transfer from other to related, never to revenue", () => {
+      const lines = [line({ kind: "transfer", asset: "HBAR" }), paidBack(T0 + 11 * DAY)];
+      expect(classifyLines(lines, solo, emptyFacts(), params)[0]?.column).toBe("related");
+    });
+  });
+
   it("puts an unlinked sale in external (revenue)", () => {
     expect(columnOf(line({}))).toMatchObject({ column: "external", evidence: [] });
   });
