@@ -12,9 +12,18 @@ import { sendError } from "./http.ts";
 
 export type Refusal = { status: number; code: ErrorCode; message: string };
 
+/** A reply sent instead of the paid work: the verified payment is cancelled, never settled. */
+export type Answer = { status: number; headers: Record<string, string>; body: unknown };
+
 export type PaidRoute<P> = {
-  /** After verify, before settle. A refusal cancels the payment: it is never settled. */
-  prepare: (req: Request, payment: PaymentPayload) => Promise<{ refuse: Refusal } | { ready: P }>;
+  /**
+   * After verify, before settle. A refusal or an answer (e.g. a paid retry whose work was already
+   * paid for, ADR-028) cancels the payment: it is never settled.
+   */
+  prepare: (
+    req: Request,
+    payment: PaymentPayload,
+  ) => Promise<{ refuse: Refusal } | { answer: Answer } | { ready: P }>;
   /** After a successful settlement: publish and build the reply body. */
   deliver: (ready: P, settlement: SettleResponse) => Promise<unknown>;
 };
@@ -69,6 +78,15 @@ export function paidRoute<P>(server: x402HTTPResourceServer, route: PaidRoute<P>
           responseStatus: work.refuse.status,
         });
         return sendError(res, work.refuse.status, work.refuse.code, work.refuse.message);
+      }
+      if ("answer" in work) {
+        await cancellationDispatcher.cancel({
+          reason: "handler_failed",
+          responseStatus: work.answer.status,
+        });
+        for (const [k, v] of Object.entries(work.answer.headers)) res.setHeader(k, v);
+        res.setHeader("Cache-Control", "private, no-store");
+        return void res.status(work.answer.status).json(work.answer.body);
       }
 
       const settled = await server.processSettlement(

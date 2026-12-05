@@ -3,7 +3,7 @@ import { ErrorBody } from "@kashf/core";
 import { decodePaymentRequiredHeader, decodePaymentResponseHeader } from "@x402/core/http";
 import { x402HTTPResourceServer } from "@x402/core/server";
 import express from "express";
-import { paidRoute, type Refusal } from "../src/paid.ts";
+import { paidRoute, type Answer, type Refusal } from "../src/paid.ts";
 import { paymentFacts } from "../src/payment.ts";
 import { NET, StandInFacilitator, payingFetch, resourceServer } from "./facilitator.ts";
 import { serve } from "./serve.ts";
@@ -18,7 +18,7 @@ afterEach(async () => {
   close = undefined;
 });
 
-async function setup(o: { refuse?: Refusal; throws?: boolean } = {}) {
+async function setup(o: { refuse?: Refusal; answer?: Answer; throws?: boolean } = {}) {
   const f = new StandInFacilitator();
   const http = new x402HTTPResourceServer(resourceServer(f), {
     "POST /paid": {
@@ -46,6 +46,7 @@ async function setup(o: { refuse?: Refusal; throws?: boolean } = {}) {
       prepare: (_req, payment) => {
         if (o.throws) throw new Error("boom");
         if (o.refuse) return Promise.resolve({ refuse: o.refuse });
+        if (o.answer) return Promise.resolve({ answer: o.answer });
         return Promise.resolve({ ready: paymentFacts(payment) });
       },
       deliver: (ready, settlement) => {
@@ -97,6 +98,21 @@ describe("paidRoute", () => {
     const r = await post(payingFetch(BUYER));
     expect(r.status).toBe(403);
     expect(ErrorBody.parse(await r.json()).error).toBe("payer_not_subject");
+    expect(f.verified).toHaveLength(1);
+    expect(f.settled).toHaveLength(0);
+    expect(delivered).toHaveLength(0);
+  });
+
+  it("answers without settling when the work is already paid for", async () => {
+    const { f, delivered, post } = await setup({
+      answer: { status: 200, headers: { "Kashf-Already-Paid": "0.0.1@1.2" }, body: { same: 1 } },
+    });
+    const r = await post(payingFetch(BUYER));
+    expect(r.status).toBe(200);
+    expect(await r.json()).toEqual({ same: 1 });
+    expect(r.headers.get("kashf-already-paid")).toBe("0.0.1@1.2");
+    expect(r.headers.get("cache-control")).toBe("private, no-store");
+    expect(r.headers.get("payment-response")).toBeNull();
     expect(f.verified).toHaveLength(1);
     expect(f.settled).toHaveLength(0);
     expect(delivered).toHaveLength(0);
