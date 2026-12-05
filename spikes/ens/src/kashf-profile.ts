@@ -3,15 +3,19 @@
 //   agent-context, agent-endpoint[x402], agent-endpoint[web] (draft ENSIP-26)
 //   payment-preference: USDC then HBAR on Hedera mainnet, chain 295 (draft ENSIP-31)
 //   accounts[296]: KASHF's testnet account with its signed consent (draft ENSIP-28)
+//   agent-registration[<registry>][<agentId>] = "1": Kashf's ERC-8004 agent (draft ENSIP-25),
+//     once `erc8004` has registered it (T3.10)
 // Every value comes from config. Idempotent: only differing records are sent.
 //   pnpm --filter @kashf/spike-ens kashf-profile
 import {
+  AGENT_REGISTRATION_VALUE,
+  agentRegistrationKey,
   encodeEvmInteropAddress,
   encodePaymentPreference,
   hederaLongZeroAddress,
   parseInteropAddresses,
 } from "@kashf/ens";
-import { address, need, sides } from "./env.ts";
+import { address, need, publicClient, setting, sides } from "./env.ts";
 import { avatar, description, web, x402Endpoint } from "./kashf-agent.ts";
 import { ownedAccountRecords } from "./owned-accounts.ts";
 import { type Wanted, writeRecords } from "./records.ts";
@@ -41,6 +45,21 @@ const preference = encodePaymentPreference([
   ...parseInteropAddresses(encodeEvmInteropAddress(mainnetChain)),
 ]);
 
+const agentId = setting("KASHF_ERC8004_AGENT_ID");
+const registration: Wanted[] = agentId
+  ? [
+      {
+        kind: "text",
+        key: agentRegistrationKey({
+          chainId: await publicClient().getChainId(),
+          registry: address("ERC8004_IDENTITY_REGISTRY"),
+          agentId,
+        }),
+        value: AGENT_REGISTRATION_VALUE,
+      },
+    ]
+  : [];
+
 const wanted: Wanted[] = [
   { kind: "text", key: "alias", value: "Kashf" },
   { kind: "text", key: "description", value: description },
@@ -56,6 +75,7 @@ const wanted: Wanted[] = [
     accountChainId: testnetChain,
     keyVars: ["KASHF_TESTNET_KEY"],
   })),
+  ...registration,
 ];
 
 console.log(`[kashf] ${kashf.name} on resolver ${resolver}`);
