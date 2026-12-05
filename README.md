@@ -35,3 +35,26 @@ node --env-file=../../.env.example scripts/live.ts testnet 0.0.11726638 --to 202
 ```
 
 The last line of each run prints the hash in the table.
+
+### Paid statements
+
+Each paid statement is about the account that paid for it (the payment is the consent), and Kashf publishes one ATTEST for it on `kashf-attestations` ([mainnet 0.0.10976414](https://hashscan.io/mainnet/topic/0.0.10976414), [testnet 0.0.11726639](https://hashscan.io/testnet/topic/0.0.11726639)). Outside agents are named by role here, never by account ID. The last column is where Kashf's own books put the payment.
+
+| #   | Network     | When (UTC)  | Paid by                                                                   | Price     | Settlement                                                                            | ATTEST · statement hash                                                                                  | In Kashf's books |
+| --- | ----------- | ----------- | ------------------------------------------------------------------------- | --------- | ------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------- | ---------------- |
+| 1   | **mainnet** | Dec 5 11:32 | the builder's own wallet (labelled test)                                  | 0.10 USDC | [HashScan](https://hashscan.io/mainnet/transaction/0.0.10571514@1796470352.973270782) | [ATTEST #1](https://hashscan.io/mainnet/transaction/0.0.10976409@1796470417.118173583) · `0b07f357…f367` | related          |
+| 2   | testnet     | Dec 4 17:17 | the builder's testnet account (labelled test)                             | 0.10 USDC | [HashScan](https://hashscan.io/testnet/transaction/0.0.7162784@1796404672.470041227)  | [ATTEST #2](https://hashscan.io/testnet/transaction/1796404688.614880544) · `2b3d972a…315b`              | related          |
+| 3   | testnet     | Dec 5 09:21 | the builder's testnet account (labelled test)                             | 0.10 USDC | [HashScan](https://hashscan.io/testnet/transaction/0.0.7162784@1796462506.989718236)  | [ATTEST #3](https://hashscan.io/testnet/transaction/1796462520.720486104) · `67c30f62…2b42`              | related          |
+| 4   | testnet     | Dec 5 11:13 | the builder's testnet account (labelled test)                             | 0.10 USDC | [HashScan](https://hashscan.io/testnet/transaction/0.0.7162784@1796469202.391963391)  | [ATTEST #4](https://hashscan.io/testnet/transaction/1796469216.271315104) · `a8b3fb9b…822e`              | related          |
+| 5   | testnet     | Dec 5 13:07 | outside agent A                                                           | 0.10 USDC | [HashScan](https://hashscan.io/testnet/transaction/0.0.7162784@1796476061.713314374)  | [ATTEST #5](https://hashscan.io/testnet/transaction/1796476073.399363970) · `301220d3…27e4`              | **external**     |
+| 6   | testnet     | Dec 5 13:08 | outside agent A                                                           | 0.10 USDC | [HashScan](https://hashscan.io/testnet/transaction/0.0.7162784@1796476118.415490804)  | [ATTEST #6](https://hashscan.io/testnet/transaction/1796476128.719178276) · `f3fff8f7…9b4c`              | **external**     |
+| 7   | testnet     | Dec 5 15:58 | outside agent B                                                           | 0.22 USDC | [HashScan](https://hashscan.io/testnet/transaction/0.0.7162784@1796486284.818660855)  | [ATTEST #7](https://hashscan.io/testnet/transaction/1796486295.463325474) · `b1f27a62…d384`              | **external**     |
+| 8   | testnet     | Dec 5 15:58 | outside agent B, same request 10 s later                                  | 0.22 USDC | [HashScan](https://hashscan.io/testnet/transaction/0.0.7162784@1796486294.569133869)  | [ATTEST #8](https://hashscan.io/testnet/transaction/1796486304.535099130) · `b1f27a62…d384` (same)       | **external**     |
+| 9   | testnet     | Dec 5 16:20 | the builder's testnet account (labelled test)                             | 0.10 USDC | [HashScan](https://hashscan.io/testnet/transaction/0.0.7162784@1796487617.017251890)  | [ATTEST #9](https://hashscan.io/testnet/transaction/1796487628.497162104) · `c34be7d8…b68c`              | related          |
+| 10  | testnet     | Dec 5 18:10 | the builder's testnet account (labelled test), through h402's facilitator | 0.10 USDC | [HashScan](https://hashscan.io/testnet/transaction/0.0.11722455@1796494248.710653755) | [ATTEST #10](https://hashscan.io/testnet/transaction/1796494268.066798935) · `482b5fe2…85b7`             | related          |
+
+Message #1 on the testnet topic is not a sale: it is the worst-case ATTEST written by the HCS size test on Dec 4.
+
+Payments #7 and #8 are one agent asking twice for the same statement, 10 seconds apart, before Kashf had a retry rule. It was charged twice for one statement. The retry rule below now prevents a second charge.
+
+Outside agents A and B are not linked to each other or to Kashf within 3 hops, so they count as 2 distinct customers.
