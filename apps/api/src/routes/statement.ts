@@ -2,12 +2,15 @@
 // Before any payment: the request is checked and priced. After verify, before settle: the payer must
 // be the account to be booked (ADR-005), else 403 and nothing is charged; then the facts are gathered
 // and the statement built. After settle: ATTEST on kashf-attestations, then the reply with its links.
+// A paid retry (ADR-028): if the payer's ATTEST for the same request is under 10 minutes old, the
+// statement it attests is rebuilt and returned, and the new payment is never settled.
 import { buildStatement, statementHash } from "@kashf/books";
 import {
   SdkTxId,
   attestFor,
   StatementRequest,
   StatementResponse,
+  hashscanAtTimestamp,
   hashscanTx,
   type Attest,
   type Network,
@@ -19,11 +22,13 @@ import { x402HTTPResourceServer, type x402ResourceServer } from "@x402/core/serv
 import type { HTTPRequestContext } from "@x402/core/server";
 import { HBAR_ASSET_ID } from "@x402/hedera";
 import type { RequestHandler, Router } from "express";
+import type { AttestationIndex, StoredAttest } from "../attestations.ts";
 import { firstIssue, sendError } from "../http.ts";
 import { templateNote } from "../note.ts";
-import { paidRoute, type Refusal } from "../paid.ts";
+import { paidRoute, type Answer, type Refusal } from "../paid.ts";
 import { paymentFacts } from "../payment.ts";
 import type { Quote, Quoter } from "../quote.ts";
+import { findPaidRetry } from "../retry.ts";
 
 /** Publishes one ATTEST; resolves with the HCS submit transaction's ID (SDK form). */
 export type AttestPublisher = (attest: Attest) => Promise<{ txId: string }>;
@@ -47,9 +52,12 @@ export type StatementRouteOptions = {
   };
   requestBudget: number;
   publish: AttestPublisher;
+  /** Kashf's ATTESTs on kashf-attestations: a paid retry is answered from them (ADR-028). */
+  attestations: AttestationIndex;
   /** The public page (WEB_PUBLIC_URL). */
   webUrl: string;
   log: (line: string) => void;
+  now?: () => number;
 };
 
 type Ready = { statement: Statement; hash: string; payTx: string };
@@ -62,6 +70,51 @@ function refusal(status: number, code: Refusal["code"], message: string): { refu
 }
 
 export function statementRoutes(router: Router, o: StatementRouteOptions): void {
+  const now = o.now ?? (() => Date.now());
+  const pageLink = (subject: string) =>
+    // The page opens on its default network: name ours, so a testnet statement shows there.
+    `${o.webUrl}/?net=${o.network}&account=${encodeURIComponent(subject)}`;
+
+  /**
+   * The statement a prior ATTEST attests, rebuilt from the same public facts with its own method;
+   * undefined when the hash differs (then the new payment buys a new statement).
+   */
+  const replay = async (prior: StoredAttest): Promise<Answer | undefined> => {
+    const a = prior.message;
+    const { input } = await gatherStatementInput({
+      client: o.client,
+      hubCache: o.hubCache,
+      subject: a.subject,
+      network: o.network,
+      period: { from: a.from, to: a.to },
+      asOf: a.asOf,
+      params: o.params,
+      requestBudget: o.requestBudget,
+    });
+    const statement = buildStatement({ ...input, method: a.method });
+    const hash = statementHash(statement);
+    if (hash !== a.hash) {
+      o.log(`paid retry: ATTEST #${prior.sequence} rebuilds to another hash; a new statement`);
+      return undefined;
+    }
+    const body: StatementResponse = {
+      statement,
+      hash,
+      note: templateNote(statement, o.usdcTokenId),
+      attest: a,
+      links: {
+        settlement: hashscanTx(o.network, a.payTx),
+        attest: hashscanAtTimestamp(o.network, prior.consensusTimestamp),
+        page: pageLink(statement.subject),
+      },
+    };
+    return {
+      status: 200,
+      headers: { "Kashf-Already-Paid": a.payTx },
+      body: StatementResponse.parse(body),
+    };
+  };
+
   const quoteOf = async (body: unknown): Promise<Quote> => {
     const q = await o.quoter.quote(StatementRequest.parse(body));
     if ("refused" in q) throw new Error(q.message);
@@ -157,6 +210,17 @@ export function statementRoutes(router: Router, o: StatementRouteOptions): void 
             "Nothing was charged.",
         );
       }
+      await o.attestations.refresh({ force: true });
+      const prior = findPaidRetry(o.attestations.forAccount(ask.account), {
+        ask,
+        payer: facts.payer,
+        nowMs: now(),
+      });
+      const answer = prior && (await replay(prior));
+      if (answer) {
+        o.log(`paid retry: answered with ATTEST #${prior.sequence}; ${facts.payTx} not settled`);
+        return { answer };
+      }
       const q = await quoteOf(req.body);
       const took = mirrorTimer(o.client);
       const { input } = await gatherStatementInput({
@@ -199,8 +263,7 @@ export function statementRoutes(router: Router, o: StatementRouteOptions): void 
         links: {
           settlement: hashscanTx(o.network, payTx),
           attest: attestLink,
-          // The page opens on its default network: name ours, so a testnet statement shows there.
-          page: `${o.webUrl}/?net=${o.network}&account=${encodeURIComponent(ready.statement.subject)}`,
+          page: pageLink(ready.statement.subject),
         },
       };
       return StatementResponse.parse(body);

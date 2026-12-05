@@ -1,11 +1,12 @@
 import { afterEach, describe, expect, it } from "vitest";
 import { buildStatement, statementHash } from "@kashf/books";
 import type { Attest } from "@kashf/core";
-import { ErrorBody, StatementResponse, encodeMessage } from "@kashf/core";
+import { ErrorBody, StatementResponse, canonicalJSON, encodeMessage } from "@kashf/core";
 import { HubCache, gatherStatementInput } from "@kashf/mirror";
 import { decodePaymentRequiredHeader } from "@x402/core/http";
 import { inspectHederaTransaction } from "@x402/hedera";
 import { createApp } from "../src/app.ts";
+import { AttestationIndex } from "../src/attestations.ts";
 import { Quoter } from "../src/quote.ts";
 import type { AttestPublisher } from "../src/routes/statement.ts";
 import { StandInFacilitator, payingFetch, resourceServer } from "./facilitator.ts";
@@ -14,6 +15,7 @@ import { serve } from "./serve.ts";
 import { Mirror, NOW_MS, PRICE, T0, USDC } from "./stubs.ts";
 
 const KASHF = "0.0.5100";
+const ATTEST_TOPIC = "0.0.5200";
 const SUBJECT = "0.0.5001";
 const CREATOR = "0.0.6001"; // created the subject
 const CUSTOMER = "0.0.6100"; // no link to the subject
@@ -64,6 +66,8 @@ async function setup(o: { publish?: AttestPublisher } = {}) {
   const f = new StandInFacilitator();
   const published: Attest[] = [];
   const logs: string[] = [];
+  /** When the stand-in publisher's ATTEST reaches the topic (seconds); null: it does not. */
+  const onTopic: { at: number | null } = { at: NOW_MS / 1000 - 5 };
   const quoter = new Quoter({
     client,
     network: "testnet",
@@ -91,11 +95,19 @@ async function setup(o: { publish?: AttestPublisher } = {}) {
       requestBudget: 400,
       webUrl: "https://kashf.test",
       log: (l) => logs.push(l),
+      now: () => NOW_MS,
+      attestations: new AttestationIndex({
+        client,
+        topicId: ATTEST_TOPIC,
+        network: "testnet",
+        kashfAccount: KASHF,
+      }),
       publish:
         o.publish ??
         ((a) => {
           encodeMessage(a); // the real publisher refuses anything over 1000 bytes
           published.push(a);
+          if (onTopic.at !== null) m.post(ATTEST_TOPIC, KASHF, canonicalJSON(a), onTopic.at);
           return Promise.resolve({ txId: `${KASHF}@${T0 + 90_000}.000000001` });
         }),
     },
@@ -114,7 +126,7 @@ async function setup(o: { publish?: AttestPublisher } = {}) {
         ...body,
       }),
     });
-  return { m, client, f, published, logs, post };
+  return { m, client, f, published, logs, onTopic, post };
 }
 
 describe("POST /v1/statement", () => {
@@ -177,6 +189,70 @@ describe("POST /v1/statement", () => {
       requestBudget: 400,
     });
     expect(statementHash(buildStatement(input))).toBe(body.hash);
+  });
+
+  describe("a paid retry (ADR-028)", () => {
+    it("answers with the statement already paid for and never settles the second payment", async () => {
+      const { f, published, logs, post } = await setup();
+      const first = StatementResponse.parse(await (await post(payingFetch(SUBJECT))).json());
+      const r = await post(payingFetch(SUBJECT));
+      expect(r.status).toBe(200);
+      const again = StatementResponse.parse(await r.json());
+      expect(again.hash).toBe(first.hash);
+      expect(again.statement).toEqual(first.statement);
+      expect(again.attest).toEqual(first.attest);
+      expect(again.links.settlement).toBe(first.links.settlement);
+      expect(again.links.attest).toBe(
+        `https://hashscan.io/testnet/transaction/${NOW_MS / 1000 - 5}.000000002`,
+      );
+      expect(r.headers.get("kashf-already-paid")).toBe(first.attest?.payTx);
+      expect(r.headers.get("payment-response")).toBeNull();
+      expect(f.verified).toHaveLength(2);
+      expect(f.settled).toHaveLength(1);
+      expect(published).toHaveLength(1);
+      expect(logs.some((l) => l.startsWith("paid retry: answered with ATTEST #1;"))).toBe(true);
+    });
+
+    it("matches an agent that sends `to = now` each time to the period Kashf covered", async () => {
+      const { f, post } = await setup();
+      const nowIso = (ms: number) => new Date(ms).toISOString();
+      const first = StatementResponse.parse(
+        await (await post(payingFetch(SUBJECT), { to: nowIso(NOW_MS) })).json(),
+      );
+      const r = await post(payingFetch(SUBJECT), { to: nowIso(NOW_MS + 1000) });
+      expect(StatementResponse.parse(await r.json()).hash).toBe(first.hash);
+      expect(f.settled).toHaveLength(1);
+    });
+
+    it("settles a new payment when the ATTEST is older than 10 minutes", async () => {
+      const { f, published, onTopic, post } = await setup();
+      onTopic.at = NOW_MS / 1000 - 601;
+      await post(payingFetch(SUBJECT));
+      const r = await post(payingFetch(SUBJECT));
+      expect(r.status).toBe(200);
+      expect(r.headers.get("kashf-already-paid")).toBeNull();
+      expect(f.settled).toHaveLength(2);
+      expect(published).toHaveLength(2);
+    });
+
+    it("settles a new payment for another period", async () => {
+      const { f, post } = await setup();
+      await post(payingFetch(SUBJECT));
+      await post(payingFetch(SUBJECT), { from: "2026-12-04T00:00:01Z" });
+      expect(f.settled).toHaveLength(2);
+    });
+
+    it("settles a new payment when the ATTEST does not rebuild to its hash", async () => {
+      const { m, f, logs, onTopic, post } = await setup();
+      onTopic.at = null;
+      const first = StatementResponse.parse(await (await post(payingFetch(SUBJECT))).json());
+      const wrong = { ...(first.attest as Attest), hash: "f".repeat(64) };
+      m.post(ATTEST_TOPIC, KASHF, canonicalJSON(wrong), NOW_MS / 1000 - 5);
+      const r = await post(payingFetch(SUBJECT));
+      expect(r.status).toBe(200);
+      expect(f.settled).toHaveLength(2);
+      expect(logs.some((l) => l.includes("rebuilds to another hash"))).toBe(true);
+    });
   });
 
   it("refuses a payment from another account with 403, before anything is settled", async () => {

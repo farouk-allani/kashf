@@ -154,6 +154,7 @@ export async function composeApi(
         cap,
         submit: submitter.submit,
       }),
+      attestations: index,
       webUrl: env.webPublicUrl,
       log,
     },
