@@ -120,6 +120,69 @@ Status on Dec 5, 2026, 19:00 UTC.
 | Extra: discoverable                                             | ENSIP-26 agent records on `kashf.eth`; h402 merchant #8 (listing pending verification)                                                                                                                                                                                                                             |
 | Extra: onchain identity                                         | ERC-8004 agent 11770 on Sepolia ([registration](https://sepolia.etherscan.io/tx/0xf33d91b634ab082a7f26c02161e0a3083e6bbc60d2e3b010b21ab54de90b932b)), linked from `kashf.eth` by an ENSIP-25 record ([record](https://sepolia.etherscan.io/tx/0x61082122fc7d56232db9b1aa4b0070cc969bdbc50c646205f67a6040a714ad19)) |
 
+## ENS: the name defines the reporting entity
+
+An agent economy needs three steps: **find** an agent, **verify** it, **pay** it. ENS already covers finding (ENSIP-26 agent endpoints) and paying (ENSIP-31 payment preference). Kashf is the **verify** step, and ENS answers the question every set of books starts with: whose books are these? The accounts a name lists with signed consent (draft ENSIP-28) form one reporting entity. Payments between them are eliminated, as in consolidated accounts, and a linked account the name does _not_ list is shown as an undeclared related party. Without the name, Kashf can only book one account at a time.
+
+<!-- T3.1: find → verify → pay walkthrough, the consolidated demo-entity statement from kashf-demo.eth, and the `kashf` record written after a paid statement go here, with an entity diagram. -->
+
+| Name (Sepolia ENSv2)                    | What it holds                                                                                                                                                                                                                                                                                                                                                                                                                                       | Evidence                                                                                                                                                                                                                              |
+| --------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `kashf.eth` (Kashf)                     | alias, description, avatar, url; `agent-context`, `agent-endpoint[x402]` = `https://api.kashf.dev/v1/statement`, `agent-endpoint[web]` = `https://kashf.dev` (draft ENSIP-26); `payment-preference`: USDC, then HBAR, on Hedera mainnet, chain 295 (draft ENSIP-31); Kashf's testnet account under `accounts[296]` with consent signed by its Hedera key (draft ENSIP-28); an `agent-registration` record for ERC-8004 agent 11770 (draft ENSIP-25) | [records](https://sepolia.etherscan.io/tx/0xabd4a76404af126e13245fc38e61bc2619ac71e9a89f3534d81930f69eb03549) · [ENSIP-25 record](https://sepolia.etherscan.io/tx/0x61082122fc7d56232db9b1aa4b0070cc969bdbc50c646205f67a6040a714ad19) |
+| `kashf-demo.eth` (labelled demo entity) | its seller and treasury on Hedera testnet under `accounts[296]`, each consent signed by that account's own Hedera key; a grant that lets Kashf write one text record, `kashf`, and nothing else (Enhanced Access Control)                                                                                                                                                                                                                           | [accounts](https://sepolia.etherscan.io/tx/0x4b01a3fc8ed859a540ad7f507265c78ac1fdef7f8f9056314e0f1a7b10626f6e) · [grant](https://sepolia.etherscan.io/tx/0xdae15b0551f71716ee8f2194eb95fea631100d2314e41e8c590e389396ac327f)          |
+
+### ENS: requirement → evidence
+
+| Requirement or ask                   | Evidence                                                                                                                                                                                                                                                                                                                                                                    |
+| ------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| ENS obviously improves identity      | The name decides which accounts are one entity (above); the demo entity's two accounts are read from its name, with consent checked                                                                                                                                                                                                                                         |
+| Names on ENSv2, resolving            | `kashf.eth` and `kashf-demo.eth` on Sepolia ENSv2, each on its own PermissionedResolver, read back through the UniversalResolver                                                                                                                                                                                                                                            |
+| Enhanced Access Control              | One-key grant of `kashf` on the demo entity's resolver: Kashf's `kashf` write [succeeds](https://sepolia.etherscan.io/tx/0x3c9d24bc563b2ae643bad030c7f94dd4bec1286581d732c96538e793a6c3922e), its write to `agent-context` [reverts](https://sepolia.etherscan.io/tx/0xa67abb329f421fe8468e0bfb8987bda5491c40f99c1c5c7f7f03b6222b93a567) with `EACUnauthorizedAccountRoles` |
+| Implements draft ENSIP-26            | Agent records on `kashf.eth`                                                                                                                                                                                                                                                                                                                                                |
+| Implements draft ENSIP-28            | Hedera accounts (EVM aliases, chain 296) with EIP-712 consent signed by Hedera keys; a consent replayed on another name fails (`signature mismatch`), checked in `packages/ens` tests against the spec's own type hash and domain separators                                                                                                                                |
+| Implements draft ENSIP-31            | Kashf's payment preference, encoded per the spec (ERC-7930 addresses; the spec's 62-byte example is a test)                                                                                                                                                                                                                                                                 |
+| Implements draft ENSIP-25 + ERC-8004 | Agent 11770 in the Sepolia IdentityRegistry ([registration](https://sepolia.etherscan.io/tx/0xf33d91b634ab082a7f26c02161e0a3083e6bbc60d2e3b010b21ab54de90b932b), [agentURI](https://sepolia.etherscan.io/tx/0x362b21c2bd493c78eb97e4a3c0ee3fbad45b2178b55e14ea7ec2b597c94edbea)); `kashf.eth` confirms it, and the registration file lists the same entry back              |
+| No hard-coded values                 | Names, resolvers and addresses come from configuration; a test fails on an account ID, topic ID, `0x` address or `.eth` name in code                                                                                                                                                                                                                                        |
+
+## Integrations
+
+Any x402 client on Hedera can buy a statement. The agent pays from the account it wants booked:
+
+```ts
+import { PrivateKey } from "@hiero-ledger/sdk";
+import { x402Client } from "@x402/core/client";
+import { wrapFetchWithPayment } from "@x402/fetch";
+import { createClientHederaSigner } from "@x402/hedera";
+import { ExactHederaScheme } from "@x402/hedera/exact/client";
+
+const signer = createClientHederaSigner(myAccount, PrivateKey.fromStringECDSA(myKey), {
+  network: "hedera:mainnet",
+});
+const pay = wrapFetchWithPayment(
+  fetch,
+  new x402Client().register("hedera:mainnet", new ExactHederaScheme(signer)),
+);
+const res = await pay("https://api.kashf.dev/v1/statement", {
+  method: "POST",
+  headers: { "content-type": "application/json" },
+  body: JSON.stringify({
+    account: myAccount,
+    from: "2026-12-03T00:00:00Z",
+    to: new Date().toISOString(),
+    network: "mainnet",
+  }),
+});
+const { statement, hash, links } = await res.json(); // links: settlement, ATTEST, page
+```
+
+Free routes: `GET /v1/quote` (the price before paying), `GET /v1/attestations/<account>` (every ATTEST for an account) and `GET /v1/badge/<account>.svg`, a README badge that links to the latest ATTEST:
+
+```md
+[![Kashf statement](https://api.kashf.dev/v1/badge/<account>.svg)](https://kashf.dev/?account=<account>)
+```
+
+Testnet: the same routes on `https://api.testnet.kashf.dev`, with `"network": "testnet"`.
+
 ## Results
 
 Measured on Dec 5, 2026. Every number below comes from a command or a public mirror-node read, and every line links to HashScan. Testnet is reported apart from mainnet and never added to it.
