@@ -7,6 +7,7 @@ import { timingSafeEqual } from "node:crypto";
 import { LedgerState, runPass, type PassOptions, type PassResult } from "@kashf/worker/books";
 import type { Router } from "express";
 import { route, sendError } from "./http.ts";
+import { mirrorTimer } from "./timing.ts";
 
 export type BooksRunner = { pass(): Promise<PassResult> };
 
@@ -19,8 +20,10 @@ export function booksRunner(
   let running: Promise<PassResult> | undefined;
   return {
     pass: () => {
+      const took = mirrorTimer(o.client);
       running ??= run({ ...o, ledger, nowMs: Date.now() }).finally(() => {
         running = undefined;
+        o.log(`books pass took ${took()}`);
       });
       return running;
     },

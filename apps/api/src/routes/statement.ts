@@ -14,6 +14,7 @@ import {
   type Statement,
 } from "@kashf/core";
 import { gatherStatementInput, type HubCache, type MirrorClient } from "@kashf/mirror";
+import { mirrorTimer } from "../timing.ts";
 import { x402HTTPResourceServer, type x402ResourceServer } from "@x402/core/server";
 import type { HTTPRequestContext } from "@x402/core/server";
 import { HBAR_ASSET_ID } from "@x402/hedera";
@@ -157,6 +158,7 @@ export function statementRoutes(router: Router, o: StatementRouteOptions): void 
         );
       }
       const q = await quoteOf(req.body);
+      const took = mirrorTimer(o.client);
       const { input } = await gatherStatementInput({
         client: o.client,
         hubCache: o.hubCache,
@@ -167,6 +169,7 @@ export function statementRoutes(router: Router, o: StatementRouteOptions): void 
         params: o.params,
         requestBudget: o.requestBudget,
       });
+      o.log(`statement facts gathered: ${took()}`);
       const statement = buildStatement(input);
       return { ready: { statement, hash: statementHash(statement), payTx: facts.payTx } };
     },
