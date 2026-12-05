@@ -17,11 +17,19 @@ import {
   StatementResponse,
   hashscanAtTimestamp,
   hashscanTx,
+  consensusToIso,
   type Attest,
   type Network,
   type Statement,
 } from "@kashf/core";
-import { consentFor, ensName, perimeterOf, type Entity } from "@kashf/ens";
+import {
+  consentFor,
+  encodeKashfRecord,
+  ensName,
+  kashfRecordFor,
+  perimeterOf,
+  type Entity,
+} from "@kashf/ens";
 import { gatherStatementInput, type HubCache, type MirrorClient } from "@kashf/mirror";
 import { mirrorTimer } from "../timing.ts";
 import { x402HTTPResourceServer, type x402ResourceServer } from "@x402/core/server";
@@ -32,7 +40,7 @@ import { z } from "zod";
 import type { RequestHandler, Router } from "express";
 import type { AttestationIndex, StoredAttest } from "../attestations.ts";
 import { firstIssue, sendError } from "../http.ts";
-import { templateNote } from "../note.ts";
+import { amountsInWords, templateNote } from "../note.ts";
 import { paidRoute, type Answer, type Refusal } from "../paid.ts";
 import { paymentFacts } from "../payment.ts";
 import type { Quote, Quoter } from "../quote.ts";
@@ -45,7 +53,16 @@ export type AttestPublisher = (attest: Attest) => Promise<{ txId: string }>;
 export type EntityRouteOptions = {
   /** The entity a name declares on this network's Hedera chain (cached by the caller). */
   resolve: (name: string) => Promise<Entity>;
+  /**
+   * Sends the `kashf` text record on the entity's name through its one-key grant and resolves with
+   * the transaction's explorer link once broadcast. Absent: records are not written.
+   */
+  writeRecord?: (entity: Entity, value: string) => Promise<string>;
+  /** How long a reply may wait for the record to be sent (default 8 s); then it goes without. */
+  writeTimeoutMs?: number;
 };
+
+const WRITE_TIMEOUT_MS = 8000;
 
 export type StatementRouteOptions = {
   quoter: Quoter;
@@ -276,6 +293,51 @@ export function statementRoutes(router: Router, o: StatementRouteOptions): void 
     run().catch(next);
   };
 
+  /**
+   * After a paid entity statement and its ATTEST: the `kashf` record on the name, when the name
+   * granted Kashf the key. Never fails the reply: a refusal, an error or a slow chain is logged and
+   * the link is null.
+   */
+  const writeRecord = async (ready: Ready, attestLink: string | null): Promise<string | null> => {
+    const entity = ready.entity;
+    const write = o.entities?.writeRecord;
+    if (!entity || !write) return null;
+    if (!entity.kashfGrant) {
+      o.log(`kashf record not written: ${entity.name} has not granted Kashf the key`);
+      return null;
+    }
+    if (!attestLink) {
+      o.log(`kashf record not written for ${entity.name}: no ATTEST to point to`);
+      return null;
+    }
+    const s = ready.statement;
+    const value = encodeKashfRecord(
+      kashfRecordFor({
+        from: consensusToIso(s.period.from),
+        to: consensusToIso(s.period.to),
+        ext: amountsInWords(s, "external", o.usdcTokenId),
+        customers: s.customers.length,
+        rel: amountsInWords(s, "related", o.usdcTokenId),
+        attest: attestLink,
+      }),
+    );
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const timeout = new Promise<never>((_, reject) => {
+      timer = setTimeout(
+        () => reject(new Error("timed out")),
+        o.entities?.writeTimeoutMs ?? WRITE_TIMEOUT_MS,
+      );
+    });
+    try {
+      return await Promise.race([write(entity, value), timeout]);
+    } catch (err) {
+      o.log(`kashf record not written for ${entity.name}: ${(err as Error).message}`);
+      return null;
+    } finally {
+      clearTimeout(timer);
+    }
+  };
+
   const paid = paidRoute<Ready>(server, {
     prepare: async (req, payment) => {
       if (isEmptyObject(req.body)) {
@@ -369,6 +431,7 @@ export function statementRoutes(router: Router, o: StatementRouteOptions): void 
         // The customer has paid: the statement is still delivered, and the miss is logged.
         o.log(`ATTEST not published for ${payTx}: ${(err as Error).message}`);
       }
+      const ensRecord = ready.entity ? await writeRecord(ready, attestLink) : undefined;
       const body: StatementResponse = {
         statement: ready.statement,
         hash: ready.hash,
@@ -378,6 +441,7 @@ export function statementRoutes(router: Router, o: StatementRouteOptions): void 
           settlement: hashscanTx(o.network, payTx),
           attest: attestLink,
           page: pageLink(ready.statement.subject),
+          ...(ensRecord === undefined ? {} : { ensRecord }),
         },
       };
       return StatementResponse.parse(body);

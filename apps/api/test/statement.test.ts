@@ -8,7 +8,7 @@ import { inspectHederaTransaction } from "@x402/hedera";
 import { createApp } from "../src/app.ts";
 import { AttestationIndex } from "../src/attestations.ts";
 import { Quoter } from "../src/quote.ts";
-import type { Entity } from "@kashf/ens";
+import { parseKashfRecord, type Entity } from "@kashf/ens";
 import type { AttestPublisher, EntityRouteOptions } from "../src/routes/statement.ts";
 import { StandInFacilitator, payingFetch, resourceServer } from "./facilitator.ts";
 import { FEE_PAYER } from "./hedera-tx.ts";
@@ -534,6 +534,98 @@ describe("POST /v1/statement with `ens` (T3.1, ENSIP-28)", () => {
     expect(StatementResponse.parse(await r.json()).statement.entity).toBe(ENTITY);
     expect(f.settled).toHaveLength(2);
     expect(published.map((a) => a.entity)).toEqual([undefined, ENTITY]);
+  });
+
+  describe("the kashf record (one-key grant)", () => {
+    const writer = (send: (value: string) => Promise<string>) => {
+      const written: { name: string; value: string }[] = [];
+      return {
+        written,
+        writeRecord: (e: Entity, value: string) => {
+          written.push({ name: e.name, value });
+          return send(value);
+        },
+      };
+    };
+    const ETHERSCAN = "https://sepolia.etherscan.example/tx/0xabc";
+
+    it("is written after the ATTEST, summarizing it, and linked in the reply", async () => {
+      const w = writer(() => Promise.resolve(ETHERSCAN));
+      const { post } = await setup({ entities: { ...resolving(entity()), ...w } });
+      const body = StatementResponse.parse(
+        await (await post(payingFetch(SUBJECT), { ens: ENTITY })).json(),
+      );
+      expect(body.links.ensRecord).toBe(ETHERSCAN);
+      expect(w.written).toHaveLength(1);
+      expect(w.written[0]?.name).toBe(ENTITY);
+      const record = parseKashfRecord(w.written[0]?.value);
+      expect(record).toMatchObject({
+        v: 1,
+        ext: "0.25 USDC",
+        rel: "0.1 USDC",
+        customers: 1,
+        attest: body.links.attest,
+        from: "2026-12-04T00:00:00.000000000Z",
+      });
+      expect(record?.until).toBe(
+        new Date(Date.parse(record?.to ?? "") + 30 * 86_400_000).toISOString(),
+      );
+    });
+
+    it("is not written when the name has not granted Kashf the key", async () => {
+      const w = writer(() => Promise.resolve(ETHERSCAN));
+      const { logs, post } = await setup({
+        entities: { ...resolving({ ...entity(), kashfGrant: false }), ...w },
+      });
+      const body = StatementResponse.parse(
+        await (await post(payingFetch(SUBJECT), { ens: ENTITY })).json(),
+      );
+      expect(body.links.ensRecord).toBeNull();
+      expect(w.written).toHaveLength(0);
+      expect(logs.some((l) => l.includes("has not granted Kashf the key"))).toBe(true);
+    });
+
+    it("never holds the statement back: a failed or slow write leaves the link null", async () => {
+      for (const send of [
+        () => Promise.reject(new Error("nonce too low")),
+        () => new Promise<string>(() => undefined),
+      ]) {
+        const w = writer(send);
+        const { f, logs, post } = await setup({
+          entities: { ...resolving(entity()), ...w, writeTimeoutMs: 50 },
+        });
+        const r = await post(payingFetch(SUBJECT), { ens: ENTITY });
+        expect(r.status).toBe(200);
+        const body = StatementResponse.parse(await r.json());
+        expect(body.links.ensRecord).toBeNull();
+        expect(body.attest).not.toBeNull();
+        expect(f.settled).toHaveLength(1);
+        expect(logs.some((l) => l.startsWith(`kashf record not written for ${ENTITY}`))).toBe(true);
+        await close?.();
+        close = undefined;
+      }
+    });
+
+    it("is not written without an ATTEST to point to", async () => {
+      const w = writer(() => Promise.resolve(ETHERSCAN));
+      const { post } = await setup({
+        entities: { ...resolving(entity()), ...w },
+        publish: () => Promise.reject(new Error("HCS down")),
+      });
+      const body = StatementResponse.parse(
+        await (await post(payingFetch(SUBJECT), { ens: ENTITY })).json(),
+      );
+      expect(body.links.ensRecord).toBeNull();
+      expect(w.written).toHaveLength(0);
+    });
+
+    it("leaves an account's own statement without the field", async () => {
+      const w = writer(() => Promise.resolve(ETHERSCAN));
+      const { post } = await setup({ entities: { ...resolving(entity()), ...w } });
+      const body = StatementResponse.parse(await (await post(payingFetch(SUBJECT))).json());
+      expect(body.links.ensRecord).toBeUndefined();
+      expect(w.written).toHaveLength(0);
+    });
   });
 
   it("answers 503 when the name cannot be read, and 400 for a name that is not one", async () => {

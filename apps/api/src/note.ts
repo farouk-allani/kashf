@@ -16,7 +16,12 @@ export function formatAmount(asset: string, amount: string, usdcTokenId: string)
   return `${amount} units of token ${asset}`;
 }
 
-function list(s: Statement, field: "external" | "related" | "costs", usdc: string): string {
+/** A total in words across assets, e.g. "0.1 USDC + 2 HBAR"; "none" when it is zero. */
+export function amountsInWords(
+  s: Statement,
+  field: "external" | "related" | "costs",
+  usdc: string,
+): string {
   const parts = Object.entries(s.totals)
     .filter(([, t]) => t[field] !== "0")
     .map(([asset, t]) => formatAmount(asset, t[field], usdc));
@@ -27,8 +32,8 @@ export function templateNote(s: Statement, usdcTokenId: string): string {
   const customers = s.customers.length;
   return [
     `Statement for ${s.subject} on Hedera ${s.network}, ${consensusToIso(s.period.from)} to ${consensusToIso(s.period.to)}.`,
-    `External revenue: ${list(s, "external", usdcTokenId)} from ${customers} distinct customer${customers === 1 ? "" : "s"}.`,
-    `Related-party receipts: ${list(s, "related", usdcTokenId)}. Costs: ${list(s, "costs", usdcTokenId)}.`,
+    `External revenue: ${amountsInWords(s, "external", usdcTokenId)} from ${customers} distinct customer${customers === 1 ? "" : "s"}.`,
+    `Related-party receipts: ${amountsInWords(s, "related", usdcTokenId)}. Costs: ${amountsInWords(s, "costs", usdcTokenId)}.`,
     s.partial ? `This statement is partial: ${s.partial.reason}.` : "",
     NO_LINK_LIMIT,
   ]
