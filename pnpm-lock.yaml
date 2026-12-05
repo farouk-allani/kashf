@@ -312,6 +312,9 @@ importers:
       '@kashf/core':
         specifier: workspace:*
         version: link:../../packages/core
+      '@kashf/ens':
+        specifier: workspace:*
+        version: link:../../packages/ens
       '@kashf/mirror':
         specifier: workspace:*
         version: link:../../packages/mirror
@@ -324,6 +327,9 @@ importers:
       react-dom:
         specifier: 19.3.1
         version: 19.3.1(react@19.3.1)
+      viem:
+        specifier: 2.58.8
+        version: 2.58.8(typescript@6.0.3)(zod@4.6.7)
       zod:
         specifier: 4.6.7
         version: 4.6.7
