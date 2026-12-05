@@ -12,26 +12,17 @@ import {
   parseInteropAddresses,
 } from "@kashf/ens";
 import { address, need, sides } from "./env.ts";
+import { avatar, description, web, x402Endpoint } from "./kashf-agent.ts";
 import { ownedAccountRecords } from "./owned-accounts.ts";
 import { type Wanted, writeRecords } from "./records.ts";
 
 const kashf = sides().find((s) => s.role === "kashf")!;
 const resolver = address(kashf.resolverVar);
 
-function httpsUrl(name: string): string {
-  const url = new URL(need(name));
-  if (url.protocol !== "https:") throw new Error(`${name} must be a public https URL`);
-  return url.toString().replace(/\/$/, "");
-}
-
-const web = httpsUrl("WEB_PUBLIC_URL");
-const api = httpsUrl("MAINNET_API_PUBLIC_URL");
 const mainnetChain = Number(need("HEDERA_MAINNET_EVM_CHAIN_ID"));
 const testnetChain = Number(need("HEDERA_TESTNET_EVM_CHAIN_ID"));
 const price = `$${need("PRICE_BASE_USDC")} + $${need("PRICE_PER_100_TX_USDC")} per 100 transactions in the period, capped at $${need("PRICE_CAP_USDC")}`;
 
-const description =
-  "Kashf keeps an AI agent's books on Hedera and shows which revenue came from someone else.";
 const context = `# Kashf
 
 ${description}
@@ -53,10 +44,10 @@ const preference = encodePaymentPreference([
 const wanted: Wanted[] = [
   { kind: "text", key: "alias", value: "Kashf" },
   { kind: "text", key: "description", value: description },
-  { kind: "text", key: "avatar", value: `${web}/favicon.svg` },
+  { kind: "text", key: "avatar", value: avatar },
   { kind: "text", key: "url", value: web },
   { kind: "text", key: "agent-context", value: context },
-  { kind: "text", key: "agent-endpoint[x402]", value: `${api}/v1/statement` },
+  { kind: "text", key: "agent-endpoint[x402]", value: x402Endpoint },
   { kind: "text", key: "agent-endpoint[web]", value: web },
   { kind: "data", key: "payment-preference", value: preference as `0x${string}` },
   ...(await ownedAccountRecords({

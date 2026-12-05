@@ -52,3 +52,19 @@ export const universalResolverAbi = parseAbi([
 export const ROLE_SET_TEXT = 1n << 4n;
 export const ROLE_SET_DATA = 1n << 24n;
 export const admin = (role: bigint) => role << 128n;
+
+/**
+ * ERC-8004 IdentityRegistry (eips.ethereum.org/EIPS/eip-8004 and abis/IdentityRegistry.json in
+ * github.com/erc-8004/erc-8004-contracts, read Dec 5, 2026). An ERC-721: agent ID = token ID,
+ * agentURI = tokenURI. On Sepolia an ERC-1967 proxy ("AgentIdentity", version 2.0.0), IDs from 0.
+ */
+export const identityRegistryAbi = parseAbi([
+  "function register(string agentURI) returns (uint256 agentId)",
+  "function setAgentURI(uint256 agentId, string newURI)",
+  "function tokenURI(uint256 tokenId) view returns (string)",
+  "function ownerOf(uint256 tokenId) view returns (address)",
+  "function balanceOf(address owner) view returns (uint256)",
+  "function name() view returns (string)",
+  "function getVersion() view returns (string)",
+  "event Registered(uint256 indexed agentId, string agentURI, address indexed owner)",
+]);
