@@ -10,7 +10,8 @@
   "scripts": {
     "typecheck": "tsc",
     "test": "vitest run --passWithNoTests",
-    "supplier-check": "node --env-file=../../.env scripts/supplier-check.ts"
+    "supplier-check": "node --env-file=../../.env scripts/supplier-check.ts",
+    "live-note": "node --env-file=../../.env scripts/live-note.ts"
   },
   "dependencies": {
     "@hiero-ledger/sdk": "2.90.1",
