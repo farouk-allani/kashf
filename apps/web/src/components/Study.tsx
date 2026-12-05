@@ -244,15 +244,20 @@ export function VerifySection({ net }: { net: NetworkConfig }) {
             code={`curl "${topicUrl}"`}
           />
           <Code
-            title="2 · Rebuild and compare, from the repository"
-            code={`pnpm --filter cli kashf verify <hash or 0.0.x> --network ${net.network}`}
+            title="2 · Rebuild and compare: this page, from the mirror node, in your browser"
+            code={`${pageOrigin()}/?net=${net.network}&account=<0.0.x>`}
           />
-          <Kicker className="text-faint">prints ✓ or the list of fields that differ</Kicker>
+          <Kicker className="text-faint">
+            shows “Same hash.” or the list of fields that differ
+          </Kicker>
         </div>
       </div>
     </section>
   );
 }
+
+/** Where this page is served from, for the rebuild link (empty outside a browser). */
+const pageOrigin = () => (typeof window === "undefined" ? "" : window.location.origin);
 
 function Code({ title, code }: { title: string; code: string }) {
   return (
