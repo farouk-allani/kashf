@@ -105,16 +105,34 @@
   font-variant-numeric: tabular-nums lining-nums;
 }
 
+/* The highlighted words use Instrument Sans with tighter vertical metrics. The font's own box is
+   1.22em tall (ascent 0.97, descent 0.25), taller than the hero's 1.06em leading, so a full-height
+   highlight would run into the next line. 0.85 + 0.09 = 0.94em covers the letters (cap height 0.72)
+   with even room and leaves a gap between lines. Same file as the page font, so no extra download. */
+@font-face {
+  font-family: "Kashf Marker";
+  font-style: normal;
+  font-display: swap;
+  font-weight: 400 700;
+  font-stretch: 75% 100%;
+  src: url("../node_modules/@fontsource-variable/instrument-sans/files/instrument-sans-latin-standard-normal.woff2")
+    format("woff2-variations");
+  ascent-override: 85%;
+  descent-override: 9%;
+  line-gap-override: 0%;
+}
+
 /* The highlighter: copper sweeps across, the words turn ink as they are uncovered (kashf: an
-   uncovering). Rounded like the rest of the page: the copper fills the whole line box so the radius
+   uncovering). Rounded like the rest of the page: the copper fills the (trimmed) box so the radius
    shows on all four corners. Still for readers who prefer reduced motion. */
 .marker {
+  font-family: "Kashf Marker", var(--font-sans);
   color: var(--color-ink);
   background-image: linear-gradient(var(--color-copper), var(--color-copper));
   background-repeat: no-repeat;
   background-position: 0 0;
   background-size: 100% 100%;
-  border-radius: 0.16em;
+  border-radius: 0.14em;
   padding: 0 0.14em;
   margin: 0 -0.04em;
   -webkit-box-decoration-break: clone;
