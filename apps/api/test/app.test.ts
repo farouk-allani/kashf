@@ -33,6 +33,60 @@ describe("createApp", () => {
   });
 });
 
+describe("GET /.well-known/market-challenge (h402, T2.15)", () => {
+  const CHALLENGE = `h402-${"0f".repeat(16)}`;
+  let s: Awaited<ReturnType<typeof serve>>;
+  let off: Awaited<ReturnType<typeof serve>>;
+  beforeAll(async () => {
+    s = await serve(
+      createApp({
+        trustProxy: 0,
+        rateLimitPerHour: 100,
+        marketChallenge: CHALLENGE,
+        log: () => {},
+      }),
+    );
+    off = await serve(createApp({ trustProxy: 0, rateLimitPerHour: 100, log: () => {} }));
+  });
+  afterAll(async () => {
+    await s.close();
+    await off.close();
+  });
+
+  it("serves the challenge on its own line, as plain text, never cached", async () => {
+    const r = await fetch(`${s.url}/.well-known/market-challenge`);
+    expect(r.status).toBe(200);
+    expect(r.headers.get("content-type")).toMatch(/^text\/plain/);
+    expect(r.headers.get("cache-control")).toBe("no-store");
+    const lines = (await r.text()).split("\n").map((l) => l.trim());
+    expect(lines).toContain(CHALLENGE);
+  });
+
+  it("is a 404 when MARKET_CHALLENGE is not set", async () => {
+    const r = await fetch(`${off.url}/.well-known/market-challenge`);
+    expect(r.status).toBe(404);
+  });
+});
+
+describe("loadApiEnv: MARKET_CHALLENGE (optional, T2.15)", () => {
+  const base = {
+    WEB_PUBLIC_URL: "https://kashf.example",
+    API_TRUST_PROXY: "1",
+    API_MAINNET_APPROVED: "false",
+  };
+  it("reads one token, and is off when absent or empty", () => {
+    const challenge = `h402-${"ab".repeat(16)}`;
+    expect(loadApiEnv({ ...base, MARKET_CHALLENGE: challenge }).marketChallenge).toBe(challenge);
+    expect(loadApiEnv(base).marketChallenge).toBeUndefined();
+    expect(loadApiEnv({ ...base, MARKET_CHALLENGE: "" }).marketChallenge).toBeUndefined();
+  });
+  it("refuses a value with spaces or line breaks, by name only", () => {
+    expect(() => loadApiEnv({ ...base, MARKET_CHALLENGE: "two words" })).toThrow(
+      "MARKET_CHALLENGE: must be one token (letters, digits, - and _)",
+    );
+  });
+});
+
 describe("GET / and GET /healthz", () => {
   let s: Awaited<ReturnType<typeof serve>>;
   beforeAll(async () => {

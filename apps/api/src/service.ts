@@ -136,6 +136,7 @@ export async function composeApi(
     quoter,
     log,
     about: { network: cfg.network, webUrl: env.webPublicUrl },
+    ...(env.marketChallenge ? { marketChallenge: env.marketChallenge } : {}),
     books: runner && env.cronSecret ? { runner, cronSecret: env.cronSecret } : undefined,
     attestations: { index, network: cfg.network, usdcTokenId: cfg.usdcTokenId },
     statement: {

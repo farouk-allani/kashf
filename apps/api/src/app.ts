@@ -10,6 +10,7 @@ import { booksRoutes, type BooksRunner } from "./books.ts";
 import { aboutRoutes, type About } from "./routes/about.ts";
 import { attestationRoutes } from "./routes/attestations.ts";
 import { badgeRoutes } from "./routes/badge.ts";
+import { marketRoutes } from "./routes/market.ts";
 import { quoteRoutes } from "./routes/quote.ts";
 import { statementRoutes, type StatementRouteOptions } from "./routes/statement.ts";
 
@@ -25,6 +26,8 @@ export type AppOptions = {
   statement?: StatementRouteOptions;
   /** GET / (what this Kashf is, its routes) and GET /healthz. */
   about?: About;
+  /** GET /.well-known/market-challenge: h402's merchant challenge (MARKET_CHALLENGE, T2.15). */
+  marketChallenge?: string;
   /** GET /internal/books for a serverless host's cron (CRON_SECRET), T2.10. */
   books?: { runner: BooksRunner; cronSecret: string };
   /** GET /v1/attestations/:account and the badge. */
@@ -42,6 +45,7 @@ export function createApp(o: AppOptions): Express {
 
   const router = Router();
   if (o.about) aboutRoutes(router, o.about);
+  if (o.marketChallenge) marketRoutes(router, { challenge: o.marketChallenge });
   if (o.quoter) quoteRoutes(router, o.quoter);
   if (o.statement) statementRoutes(router, o.statement);
   if (o.attestations) {

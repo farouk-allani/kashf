@@ -53,6 +53,16 @@ const ApiEnvSchema = z.object({
   H402_TEST_BUYER: optional.pipe(AccountId.optional()),
   H402_EXAMPLE_FROM: optional,
   H402_EXAMPLE_TO: optional,
+  /**
+   * Optional (T2.15): the token h402 gave when Kashf registered as a merchant. Served at
+   * GET /.well-known/market-challenge to prove this origin is Kashf's. Public, not a key.
+   */
+  MARKET_CHALLENGE: optional.pipe(
+    z
+      .string()
+      .regex(/^[A-Za-z0-9_-]+$/, "must be one token (letters, digits, - and _)")
+      .optional(),
+  ),
 });
 
 export type ApiEnv = {
@@ -64,6 +74,8 @@ export type ApiEnv = {
   port: number | undefined;
   /** The marketplace example input's account and period (ISO, as the example shows them). */
   marketExample: { account: string; from: string; to: string } | undefined;
+  /** h402's merchant challenge, served at GET /.well-known/market-challenge. */
+  marketChallenge: string | undefined;
 };
 
 /** All three H402_* names or none; the period must be two date-times in order. */
@@ -119,5 +131,6 @@ export function loadApiEnv(env: Record<string, string | undefined>): ApiEnv {
     cronSecret: r.data.CRON_SECRET || undefined,
     port: r.data.PORT ? Number(r.data.PORT) : undefined,
     marketExample: market.example,
+    marketChallenge: r.data.MARKET_CHALLENGE,
   };
 }
