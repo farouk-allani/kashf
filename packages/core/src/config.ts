@@ -107,7 +107,6 @@ const Service = z.object({
   MAX_INPUT_SPEND_USDC_PER_DAY: usdc,
   MAX_INPUT_PRICE_USDC: usdc,
   MIN_BALANCE_HBAR: hbar,
-  SUPPLIER_ALLOWLIST: accountList(true),
   NOTE_MIN_BALANCE_USDC: usdc,
   POLICY_LEAN_BALANCE_MULTIPLE: factor,
   POLICY_LEAN_RUNWAY_DAYS: int(1),
@@ -116,6 +115,21 @@ const Service = z.object({
   API_PORT: int(1),
   RATE_LIMIT_PER_IP_PER_HOUR: int(1),
 });
+
+/**
+ * The ADR-008 input supplier, per network: an account ID names a different account on each network,
+ * so mainnet reads SUPPLIER_ALLOWLIST and testnet TESTNET_SUPPLIER_ALLOWLIST (like the fee payers).
+ * SUPPLIER_URL or SUPPLIER_MODEL empty or absent: no supplier, every note is the template. The
+ * testnet list and both supplier values may be absent (hosts set up before T2.9), and absent is the
+ * safe side: an empty allowlist refuses every payment.
+ */
+const supplierSchema = (net: "mainnet" | "testnet") =>
+  z.object({
+    [net === "mainnet" ? "SUPPLIER_ALLOWLIST" : "TESTNET_SUPPLIER_ALLOWLIST"]:
+      net === "mainnet" ? accountList(true) : accountList(true).optional(),
+    SUPPLIER_URL: z.union([z.literal(""), url]).optional(),
+    SUPPLIER_MODEL: z.string().trim().optional(),
+  });
 
 export type Signer = { accountId: string; key: Secret; attestTopic: string; ledgerTopic: string };
 
@@ -138,8 +152,11 @@ export type Config = {
       maxInputSpendPerDay: string;
       maxInputPrice: string;
       minBalanceTinybar: string;
+      /** ADR-003/ADR-008: the only accounts Kashf's buyer pays, for this network. */
       supplierAllowlist: string[];
     };
+    /** The inference seller the note is bought from (ADR-008); absent: template notes only. */
+    supplier?: { url: string; model: string };
     policy: {
       noteMinBalance: string;
       leanBalanceMultiple: number;
@@ -205,6 +222,9 @@ export function loadConfig(
     ? (parse(signerSchema(net), env, problems) as Record<string, unknown> | undefined)
     : undefined;
   const svc = options.service ? parse(Service, env, problems) : undefined;
+  const sup = options.service
+    ? (parse(supplierSchema(net), env, problems) as Record<string, string | string[]> | undefined)
+    : undefined;
   if (problems.length || !n) throw new ConfigError(problems);
 
   const config: Config = {
@@ -245,7 +265,10 @@ export function loadConfig(
         maxInputSpendPerDay: svc.MAX_INPUT_SPEND_USDC_PER_DAY,
         maxInputPrice: svc.MAX_INPUT_PRICE_USDC,
         minBalanceTinybar: svc.MIN_BALANCE_HBAR,
-        supplierAllowlist: svc.SUPPLIER_ALLOWLIST,
+        supplierAllowlist: [
+          ...((sup?.[net === "mainnet" ? "SUPPLIER_ALLOWLIST" : "TESTNET_SUPPLIER_ALLOWLIST"] ??
+            []) as string[]),
+        ].sort(),
       },
       policy: {
         noteMinBalance: svc.NOTE_MIN_BALANCE_USDC,
@@ -256,6 +279,11 @@ export function loadConfig(
       },
       api: { port: svc.API_PORT, rateLimitPerIpPerHour: svc.RATE_LIMIT_PER_IP_PER_HOUR },
     };
+    const supplierUrl = (sup?.SUPPLIER_URL as string | undefined) ?? "";
+    const supplierModel = (sup?.SUPPLIER_MODEL as string | undefined) ?? "";
+    if (supplierUrl && supplierModel) {
+      config.service.supplier = { url: supplierUrl.replace(/\/+$/, ""), model: supplierModel };
+    }
   }
   return config;
 }

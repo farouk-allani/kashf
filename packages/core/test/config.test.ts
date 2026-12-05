@@ -83,6 +83,46 @@ describe("loadConfig", () => {
     expect(c.service?.envelope.minBalanceTinybar).toBe("1000000000");
     expect(c.service?.envelope.supplierAllowlist).toEqual([]);
     expect(c.service?.policy.leanPriceFactor).toBe(1.5);
+    expect(c.service?.supplier).toBeUndefined();
+  });
+
+  it("reads the supplier allowlist of the network in use (ADR-008): IDs differ per network", () => {
+    const env = {
+      ...validEnv(),
+      SUPPLIER_ALLOWLIST: "0.0.6001",
+      TESTNET_SUPPLIER_ALLOWLIST: "0.0.6003, 0.0.6002",
+      SUPPLIER_URL: "https://supplier.example/v1/",
+      SUPPLIER_MODEL: "maker/model-1",
+    };
+    const t = loadConfig(env, { service: true });
+    expect(t.service?.envelope.supplierAllowlist).toEqual(["0.0.6002", "0.0.6003"]);
+    expect(t.service?.supplier).toEqual({
+      url: "https://supplier.example/v1",
+      model: "maker/model-1",
+    });
+    const m = loadConfig(
+      {
+        ...env,
+        KASHF_NETWORK: "mainnet",
+        MAINNET_MIRROR_URL: "https://mirror.example",
+        MAINNET_FACILITATOR_URL: "https://facilitator.example",
+        MAINNET_USDC_TOKEN_ID: "0.0.8002",
+        FACILITATOR_FEE_PAYERS: "0.0.7001",
+      },
+      { service: true },
+    );
+    expect(m.service?.envelope.supplierAllowlist).toEqual(["0.0.6001"]);
+  });
+
+  it("treats an absent testnet list or supplier as none: every payment refused, template notes", () => {
+    const env = { ...validEnv(), SUPPLIER_URL: "https://supplier.example", SUPPLIER_MODEL: "" };
+    const c = loadConfig(env, { service: true });
+    expect(c.service?.envelope.supplierAllowlist).toEqual([]);
+    expect(c.service?.supplier).toBeUndefined();
+    expect(
+      problems({ ...validEnv(), TESTNET_SUPPLIER_ALLOWLIST: "rhizo" }, { service: true }),
+    ).toHaveLength(1);
+    expect(problems({ ...validEnv(), SUPPLIER_URL: "ftp://x" }, { service: true })).toHaveLength(1);
   });
 
   it("needs no key or caps for read-only commands", () => {
