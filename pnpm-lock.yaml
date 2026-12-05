@@ -419,6 +419,9 @@ importers:
 
   packages/note:
     dependencies:
+      '@hiero-ledger/sdk':
+        specifier: 2.90.1
+        version: 2.90.1
       '@kashf/books':
         specifier: workspace:*
         version: link:../books
@@ -428,6 +431,15 @@ importers:
       '@kashf/mirror':
         specifier: workspace:*
         version: link:../mirror
+      '@x402/core':
+        specifier: 2.32.0
+        version: 2.32.0
+      '@x402/fetch':
+        specifier: 2.32.0
+        version: 2.32.0
+      '@x402/hedera':
+        specifier: 2.32.0
+        version: 2.32.0(protobufjs@8.6.6)
 
   packages/policy: {}
 

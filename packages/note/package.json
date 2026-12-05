@@ -13,8 +13,12 @@
     "supplier-check": "node --env-file=../../.env scripts/supplier-check.ts"
   },
   "dependencies": {
+    "@hiero-ledger/sdk": "2.90.1",
     "@kashf/books": "workspace:*",
     "@kashf/core": "workspace:*",
-    "@kashf/mirror": "workspace:*"
+    "@kashf/mirror": "workspace:*",
+    "@x402/core": "2.32.0",
+    "@x402/fetch": "2.32.0",
+    "@x402/hedera": "2.32.0"
   }
 }
