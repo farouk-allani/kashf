@@ -1,6 +1,32 @@
+Kashf keeps an AI agent's books on Hedera and shows which revenue came from someone else.
+
 # Kashf
 
-Kashf keeps an AI agent's books on Hedera and shows which revenue came from someone else.
+**A statement of account for AI agents.** An agent pays Kashf over x402 on Hedera, from its own account. Kashf reads the agent's history from the mirror node and puts every payment in a column. A payment from an account linked to the agent, by creation, shared key, funding or a round trip, is a related-party receipt, not revenue. Kashf publishes the statement's hash on HCS, and anyone can rebuild it from public data.
+
+```text
+Statement · demo entity (labelled fixture, Hedera testnet) · 12 lines · hash 9a1ee0a4…f0d6
+external revenue   2.2602 HBAR   1 sale from an outside buyer     no link found within 3 hops
+related receipts   1.1301 HBAR   1 sale from an undeclared account  created by the treasury, which the owner created;
+                                                                     the treasury funded it
+internal           4 lines       seller ⇄ treasury, both declared  eliminated
+owner capital      10 HBAR       2 transfers from the owner        the owner created the seller
+costs              4 lines       network fees, 2 HBAR to create the related account
+```
+
+**Links:** video (on the ETHGlobal project page) · live page [kashf.dev](https://kashf.dev) · API [api.kashf.dev](https://api.kashf.dev) (mainnet) and [api.testnet.kashf.dev](https://api.testnet.kashf.dev) · Kashf's books on HCS: [`kashf-ledger`](https://hashscan.io/mainnet/topic/0.0.10976415) · a mainnet settlement: [HashScan](https://hashscan.io/mainnet/transaction/0.0.10571514@1796470352.973270782) · Kashf's ENS name: `kashf.eth` on Sepolia ENSv2 ([its records](https://sepolia.etherscan.io/tx/0xabd4a76404af126e13245fc38e61bc2619ac71e9a89f3534d81930f69eb03549)) · ERC-8004 agent 11770 on Sepolia ([registration](https://sepolia.etherscan.io/tx/0xf33d91b634ab082a7f26c02161e0a3083e6bbc60d2e3b010b21ab54de90b932b))
+
+### For judges: verify in 60 seconds
+
+1. In a browser, with nothing to install, open [kashf.dev/?account=0.0.10976309](https://kashf.dev/?account=0.0.10976309). This is the builder's wallet, which bought a statement on mainnet as a labelled test. The page reads ATTEST #1 from HCS, gathers the same facts from the mirror node and rebuilds the statement with the same engine. Expect **"Rebuilt here. Same hash."** and **"✓ 64 of 64 characters equal"**.
+2. In a terminal, rebuild Kashf's own mainnet statement (Node 22.23.4+ and pnpm):
+
+   ```sh
+   git clone https://github.com/farouk-allani/kashf.git && cd kashf && pnpm install
+   cd packages/mirror && node --env-file=../../.env.example scripts/live.ts mainnet 0.0.10976409 --to 2026-12-05T19:00:00Z
+   ```
+
+   Expect `partial: no` and `hash 5b2d3e4161485ac8b76f684afac01c8c35ab9ed1480557cadd3ac0a2403f0bec`.
 
 ## Results
 
