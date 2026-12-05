@@ -3,7 +3,7 @@
 // mirror answers, and the hash matches; a tampered ATTEST lists what drifted.
 import { readFileSync } from "node:fs";
 import { buildStatement, statementHash } from "@kashf/books";
-import { attestFor, encodeMessage, type Attest } from "@kashf/core";
+import { METHOD, attestFor, encodeMessage, type Attest, type Method } from "@kashf/core";
 import { HubCache, MirrorClient, gatherStatementInput, replayFetch } from "@kashf/mirror";
 import { describe, expect, it } from "vitest";
 import type { NetworkConfig } from "../src/config.ts";
@@ -46,7 +46,7 @@ function client(responses: Record<string, unknown>) {
   return new MirrorClient({ baseUrl: net.mirrorUrl, maxRps: 1000, fetch: replayFetch(responses) });
 }
 
-async function publishedAttest(): Promise<Attest> {
+async function publishedAttest(method?: Method): Promise<Attest> {
   const { input } = await gatherStatementInput({
     client: client(rec.responses),
     hubCache: new HubCache(),
@@ -57,7 +57,7 @@ async function publishedAttest(): Promise<Attest> {
     params,
     requestBudget: 400,
   });
-  const s = buildStatement(input);
+  const s = buildStatement({ ...input, ...(method ? { method } : {}) });
   return attestFor(s, {
     hash: statementHash(s),
     payTx: "0.0.7001@1830000900.000000001",
@@ -132,6 +132,20 @@ describe("verifyAttestation", () => {
     expect(v.drift).toEqual([]);
     expect(v.statement.lines.length).toBeGreaterThan(0);
     expect(steps).toEqual(["facts", "rebuild", "hash"]);
+  });
+
+  it("rebuilds a kashf-1 ATTEST with kashf-1, published before the round trip (ADR-027)", async () => {
+    const old = await publishedAttest("kashf-1");
+    expect(old.method).toBe("kashf-1");
+    expect(old.hash).not.toBe((await publishedAttest()).hash);
+    const v = await check({
+      sequence: 1,
+      consensusTimestamp: "1830001000.000000000",
+      message: old,
+    });
+    expect(v.equal).toBe(true);
+    expect(v.statement.method).toBe("kashf-1");
+    expect((await publishedAttest()).method).toBe(METHOD);
   });
 
   it("names what drifted when the published numbers differ", async () => {

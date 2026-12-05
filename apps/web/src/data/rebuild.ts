@@ -118,7 +118,8 @@ export async function verifyAttestation(o: {
     requestBudget: o.requestBudget,
   });
   o.onStep?.("rebuild", `${requests} mirror requests`);
-  const statement = buildStatement(input);
+  // The rules the statement was published with, not today's: a kashf-1 ATTEST stays checkable.
+  const statement = buildStatement({ ...input, method: a.method });
   const hash = statementHash(statement);
   o.onStep?.("hash");
   const rebuilt = attestFor(statement, { hash, payTx: a.payTx, usdcTokenId: o.net.usdcTokenId });

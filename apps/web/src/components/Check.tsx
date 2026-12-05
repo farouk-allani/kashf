@@ -130,7 +130,7 @@ export function CheckForm({
 const STEPS: { key: "attest" | RebuildStep; label: string }[] = [
   { key: "attest", label: "Read Kashf's attestations on HCS" },
   { key: "facts", label: "Read the same facts from the mirror node" },
-  { key: "rebuild", label: "Rebuild the statement here with kashf-1" },
+  { key: "rebuild", label: "Rebuild the statement here with the method it names" },
   { key: "hash", label: "Compare the hash" },
 ];
 
