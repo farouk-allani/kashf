@@ -11,7 +11,8 @@
     "demo-accounts": "node --env-file=../../.env src/demo-accounts.ts",
     "kashf-profile": "node --env-file=../../.env src/kashf-profile.ts",
     "demo-entity": "node --env-file=../../.env src/demo-entity.ts",
-    "grant": "node --env-file=../../.env src/grant.ts"
+    "grant": "node --env-file=../../.env src/grant.ts",
+    "readback": "node --env-file=../../.env src/readback.ts"
   },
   "dependencies": {
     "@hiero-ledger/sdk": "2.90.1",
