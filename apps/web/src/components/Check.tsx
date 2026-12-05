@@ -24,6 +24,7 @@ import {
   type Verification,
 } from "../data/rebuild.ts";
 import { shortHash, showDate, showDateTime } from "../lib/format.ts";
+import { quoteUrl } from "../lib/url.ts";
 import { StatementView } from "./StatementView.tsx";
 import { Amount, DoubleRule, ExtLink, Kicker, Notice, Schedule, Skeleton } from "./ui.tsx";
 
@@ -339,7 +340,7 @@ function NoStatement({ account, net }: { account: string; net: NetworkConfig }) 
       </p>
       {net.apiUrl && (
         <p className="mt-5 font-mono text-[0.8rem]">
-          <ExtLink href={`${net.apiUrl}/v1/quote?account=${encodeURIComponent(account)}`}>
+          <ExtLink href={quoteUrl(net.apiUrl, account, net.network, Date.now())}>
             See the price of a statement
           </ExtLink>
         </p>
