@@ -1,7 +1,7 @@
 // The page's configuration, from the public environment the build copied in (public-env.ts). A
 // network is offered only when everything it needs is set; the page says what is missing instead
 // of guessing.
-import { AccountId, Network } from "@kashf/core";
+import { AccountId, FacilitatorEntry, Network } from "@kashf/core";
 import { z } from "zod";
 import type { PublicEnv } from "../public-env.ts";
 
@@ -11,6 +11,7 @@ export type NetworkConfig = {
   network: Network;
   mirrorUrl: string;
   usdcTokenId: string;
+  /** `0.0.x` or `0.0.x@<consensus ts>` (ADR-029): gather resolves them at each statement's asOf. */
   facilitatorFeePayers: string[];
   kashfAccount: string;
   attestTopic: string;
@@ -30,10 +31,11 @@ export type ConfigResult = { ok: true; config: WebConfig } | { ok: false; proble
 
 const positiveInt = z.coerce.number().int().positive();
 const url = z.url({ protocol: /^https?$/ }).transform((u) => u.replace(/\/+$/, ""));
+/** Facilitator fee payers: `0.0.x` or `0.0.x@<since>` (ADR-029), resolved per statement. */
 const idList = z
   .string()
   .transform((s) => s.split(",").map((x) => x.trim()))
-  .pipe(z.array(AccountId).min(1))
+  .pipe(z.array(FacilitatorEntry).min(1))
   .transform((ids) => [...new Set(ids)].sort());
 
 const Common = z.object({

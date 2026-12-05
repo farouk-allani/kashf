@@ -2,7 +2,7 @@
 // and Kashf are named; everyone else gets a role ("creator", "x402 facilitator") or a stable letter
 // ("Counterparty A"). Each line keeps its HashScan transaction link: the public record stays one click
 // away, but the page itself never lists another team's account.
-import type { Statement } from "@kashf/core";
+import { facilitatorAccounts, type Statement } from "@kashf/core";
 
 const ID = /^(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$/;
 
@@ -27,7 +27,7 @@ export function partiesOf(
   named.set(s.subject, s.subject === o.kashfAccount ? "Kashf" : "this account");
   if (s.subject !== o.kashfAccount) named.set(o.kashfAccount, "Kashf");
   for (const p of s.perimeter) if (!named.has(p.account)) named.set(p.account, "declared account");
-  for (const f of o.facilitators) named.set(f, "x402 facilitator");
+  for (const f of facilitatorAccounts(o.facilitators)) named.set(f, "x402 facilitator");
   for (const line of s.lines) {
     const cp = line.counterparty;
     if (!cp || named.has(cp)) continue;

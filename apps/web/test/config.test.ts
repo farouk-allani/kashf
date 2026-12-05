@@ -70,6 +70,20 @@ describe("parseConfig", () => {
     expect(r.config.networks.testnet?.apiUrl).toBeNull();
   });
 
+  it("keeps dated facilitator entries for the rebuild, `since` as a consensus timestamp (ADR-029)", () => {
+    const r = parseConfig({
+      ...common,
+      ...testnet,
+      TESTNET_FACILITATOR_FEE_PAYERS: `${id(9)}@2026-12-05T18:00:00Z, ${id(7)}`,
+    });
+    expect(r.ok).toBe(true);
+    if (!r.ok) return;
+    expect(r.config.networks.testnet?.facilitatorFeePayers).toEqual([
+      id(7),
+      `${id(9)}@1796493600.000000000`,
+    ]);
+  });
+
   it("gives each network its own API address, and ignores the single one once any is set", () => {
     const r = parseConfig({
       ...common,

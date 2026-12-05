@@ -67,6 +67,12 @@ describe("partiesOf", () => {
     );
   });
 
+  it("names a dated facilitator entry by its account (ADR-029)", () => {
+    const s = statement([line(FAC, "cost")]);
+    const p = partiesOf(s, { kashfAccount: KASHF, facilitators: [`${FAC}@1796493600.000000000`] });
+    expect(p.label(FAC)).toBe("x402 facilitator");
+  });
+
   it("calls the subject Kashf on Kashf's own books", () => {
     const p = partiesOf(statement([], KASHF), { kashfAccount: KASHF, facilitators: [] });
     expect(p.label(KASHF)).toBe("Kashf");

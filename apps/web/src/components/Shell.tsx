@@ -1,6 +1,13 @@
 // The frame around every part: the copper bar, the header with the network switch, and the footer
 // that states the method, its parameters and its limit.
-import { METHOD, NO_LINK_LIMIT, hashscanAccount, hashscanTopic, type Network } from "@kashf/core";
+import {
+  METHOD,
+  NO_LINK_LIMIT,
+  facilitatorAccounts,
+  hashscanAccount,
+  hashscanTopic,
+  type Network,
+} from "@kashf/core";
 import type { ReactNode } from "react";
 import type { NetworkConfig, WebConfig } from "../config.ts";
 import { ExtLink } from "./ui.tsx";
@@ -116,7 +123,7 @@ export function Footer({ config, net }: { config: WebConfig; net: NetworkConfig 
           <Row k="lineage hops" v={String(p.hops)} />
           <Row k="hub at" v={`${p.hubMin}+ creations`} />
           <Row k="funding window" v={`${p.fundingWindowDays} days`} />
-          <Row k="facilitators" v={String(net.facilitatorFeePayers.length)} />
+          <Row k="facilitators" v={String(facilitatorAccounts(net.facilitatorFeePayers).length)} />
         </dl>
         <ul className="space-y-1.5 font-mono text-[0.75rem]">
           <li>
