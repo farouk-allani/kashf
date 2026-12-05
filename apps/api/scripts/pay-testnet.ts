@@ -2,6 +2,7 @@
 // (TESTNET_OPERATOR_ID): a labelled test payment, never revenue. Testnet only.
 //   pnpm --filter api pay:testnet                 # statement for the paying account
 //   pnpm --filter api pay:testnet -- --other      # ask for another account: 403, nothing charged
+//   pnpm --filter api pay:testnet -- --api <url>  # pay a hosted testnet API instead of localhost
 // Prints status, hash, links and totals; the full reply goes to logs/ (git-ignored), since a
 // statement lists counterparties.
 import { mkdirSync, writeFileSync } from "node:fs";
@@ -29,6 +30,7 @@ const opt = (name: string) => {
   const i = process.argv.indexOf(name);
   return i >= 0 ? process.argv[i + 1] : undefined;
 };
+const api = (opt("--api") ?? `http://localhost:${cfg.service.api.port}`).replace(/\/+$/, "");
 const from = opt("--from") ?? "2026-12-04T00:00:00Z";
 const to = opt("--to") ?? new Date().toISOString();
 
@@ -49,7 +51,8 @@ const client = new x402Client()
   });
 const pay = wrapFetchWithPayment(fetch, client);
 const started = Date.now();
-const res = await pay(`http://localhost:${cfg.service.api.port}/v1/statement`, {
+console.log(`[pay] POST ${api}/v1/statement (testnet)`);
+const res = await pay(`${api}/v1/statement`, {
   method: "POST",
   headers: { "content-type": "application/json" },
   body: JSON.stringify({ account, from, to, network: "testnet" }),
