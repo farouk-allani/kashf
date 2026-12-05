@@ -160,7 +160,7 @@ describe("POST /v1/statement", () => {
     expect(body.links).toEqual({
       settlement: `https://hashscan.io/testnet/transaction/${a.payTx}`,
       attest: `https://hashscan.io/testnet/transaction/${KASHF}@${T0 + 90_000}.000000001`,
-      page: `https://kashf.test/?account=${SUBJECT}`,
+      page: `https://kashf.test/?net=testnet&account=${SUBJECT}`,
     });
     expect(body.note).toContain("External revenue: 0.25 USDC from 1 distinct customer.");
     expect(body.note).toContain("No link found within 3 hops is not proof of independence.");

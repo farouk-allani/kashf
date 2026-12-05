@@ -196,7 +196,8 @@ export function statementRoutes(router: Router, o: StatementRouteOptions): void 
         links: {
           settlement: hashscanTx(o.network, payTx),
           attest: attestLink,
-          page: `${o.webUrl}/?account=${encodeURIComponent(ready.statement.subject)}`,
+          // The page opens on its default network: name ours, so a testnet statement shows there.
+          page: `${o.webUrl}/?net=${o.network}&account=${encodeURIComponent(ready.statement.subject)}`,
         },
       };
       return StatementResponse.parse(body);

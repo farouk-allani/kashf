@@ -1,5 +1,5 @@
 // The page's state that is worth a link: the network and the account being checked
-// (`?net=testnet&account=…`). The API's statement reply links here with `?account=`.
+// (`?net=testnet&account=…`). The API's statement reply links here with `?net=…&account=…`.
 import { Network } from "@kashf/core";
 
 export type PageState = { network: Network | null; account: string | null };
