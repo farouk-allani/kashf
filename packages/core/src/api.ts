@@ -68,7 +68,11 @@ export const StatementRequest = z
         "an end later than now is covered up to now.",
     ),
     network: Network.describe("The Hedera network of the account: mainnet or testnet."),
-    ens: EntityName.optional().describe("Not available yet: leave it out."),
+    ens: EntityName.optional().describe(
+      "Optional: an ENS name that lists `account` under ENSIP-28 with its signed consent. The " +
+        "statement then covers every account the name lists with valid consent, as one entity; " +
+        "the payment must still come from `account`. Leave it out for the account alone.",
+    ),
   })
   .refine(periodOrder, PERIOD_MESSAGE);
 export type StatementRequest = z.infer<typeof StatementRequest>;
@@ -77,6 +81,11 @@ export const StatementLinks = z.strictObject({
   settlement: z.url(),
   attest: z.url().nullable(),
   page: z.url(),
+  /**
+   * An entity statement only: the transaction that writes the `kashf` record on the ENS name
+   * (null when the name gave no grant or the write could not be sent; it never delays the reply).
+   */
+  ensRecord: z.url().nullable().optional(),
 });
 
 export const StatementResponse = z.strictObject({
