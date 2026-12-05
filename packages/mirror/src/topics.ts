@@ -28,13 +28,19 @@ export type TopicRead = {
   lastSequence: number;
 };
 
-/** Every message on `topicId` with a sequence number above `after` (0: from the start). */
+/**
+ * Every message on `topicId` with a sequence number above `after` (0: from the start). With `since`
+ * (a consensus timestamp), only messages at or after it: a day's messages cost a day's pages, not the
+ * whole topic's history (the ADR-007 daily cap counts them, T2.10).
+ */
 export async function readTopicMessages(
   client: MirrorClient,
   topicId: string,
   after = 0,
+  o: { since?: string } = {},
 ): Promise<TopicRead> {
-  const filter = after > 0 ? `sequencenumber=gt:${after}&` : "";
+  const filter =
+    (after > 0 ? `sequencenumber=gt:${after}&` : "") + (o.since ? `timestamp=gte:${o.since}&` : "");
   let next: string | null = `/api/v1/topics/${topicId}/messages?${filter}limit=100&order=asc`;
   const messages: TopicMessage[] = [];
   let lastSequence = after;

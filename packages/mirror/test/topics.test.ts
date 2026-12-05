@@ -51,6 +51,17 @@ describe("readTopicMessages", () => {
     expect(await readTopicMessages(client(m), TOPIC, 5)).toEqual({ messages: [], lastSequence: 5 });
   });
 
+  it("starts at a consensus timestamp when asked, and keeps the mirror's next link", async () => {
+    const first = `/api/v1/topics/${TOPIC}/messages?timestamp=gte:1796400002.000000000&limit=100&order=asc`;
+    const page2 = `/api/v1/topics/${TOPIC}/messages?timestamp=gte:1796400002.000000000&sequencenumber=gt:2&limit=100&order=asc`;
+    const m = new FakeMirror()
+      .ok(first, { messages: [msg(2, "b")], links: { next: page2 } })
+      .ok(page2, { messages: [msg(3, "c")], links: { next: null } });
+    const read = await readTopicMessages(client(m), TOPIC, 0, { since: "1796400002.000000000" });
+    expect(read.messages.map((x) => x.sequence)).toEqual([2, 3]);
+    expect(read.lastSequence).toBe(3);
+  });
+
   it("treats a topic the mirror does not know as empty", async () => {
     const m = new FakeMirror().on(`/api/v1/topics/${TOPIC}/messages?limit=100&order=asc`, {
       status: 404,
