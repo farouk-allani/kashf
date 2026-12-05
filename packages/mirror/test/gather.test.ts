@@ -108,6 +108,47 @@ describe("gatherStatementInput", () => {
     expect(s.totals[USDC]?.external).toBe("50000");
   });
 
+  it("uses the facilitators in force at asOf: one added later leaves the hash as it was (ADR-029)", async () => {
+    const w = world();
+    const later = {
+      ...params,
+      facilitatorFeePayers: [FACILITATOR, `0.0.7002@${ts(T + 11 * DAY)}`],
+    };
+    const plain = await gather(w);
+    const dated = await gatherStatementInput({
+      client: client(w),
+      hubCache: new HubCache(),
+      subject: SUBJECT,
+      network: "testnet",
+      period: { from: ts(T), to: ts(T + 10 * DAY) },
+      asOf: ts(T + 10 * DAY),
+      params: later,
+      requestBudget: 400,
+    });
+    expect(dated.input.params.facilitatorFeePayers).toEqual([FACILITATOR]);
+    expect(buildStatement(dated.input).params.facilitators).toEqual([FACILITATOR]);
+    expect(statementHash(buildStatement(dated.input))).toBe(
+      statementHash(buildStatement(plain.input)),
+    );
+  });
+
+  it("does not count a facilitator's payments as sales before its since date", async () => {
+    const notYet = { ...params, facilitatorFeePayers: [`${FACILITATOR}@${ts(T + 11 * DAY)}`] };
+    const { input } = await gatherStatementInput({
+      client: client(world()),
+      hubCache: new HubCache(),
+      subject: SUBJECT,
+      network: "testnet",
+      period: { from: ts(T), to: ts(T + 10 * DAY) },
+      asOf: ts(T + 10 * DAY),
+      params: notYet,
+      requestBudget: 400,
+    });
+    const s = buildStatement(input);
+    expect(s.params.facilitators).toEqual([]);
+    expect(s.customers).toEqual([]);
+  });
+
   it("stops the lineage walk at a hub: two accounts opened by one wallet are not linked", async () => {
     const { input } = await gather(world());
     expect(input.facts.creators[STRANGER]).toBe(HUB);

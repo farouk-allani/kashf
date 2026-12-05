@@ -9,7 +9,7 @@ import type {
   StatementInput,
   StatementInputParams,
 } from "@kashf/books";
-import type { Network } from "@kashf/core";
+import { facilitatorsAt, type Network } from "@kashf/core";
 import {
   accountInfo,
   checkAccount,
@@ -35,6 +35,7 @@ export type GatherOptions = {
   perimeter?: PerimeterInput[];
   period: { from: string; to: string };
   asOf: string;
+  /** `facilitatorFeePayers` may hold dated entries (ADR-029): resolved here at `asOf`. */
   params: StatementInputParams;
   /** Requests this statement may send (MIRROR_REQUEST_BUDGET); cache hits are free. */
   requestBudget: number;
@@ -66,7 +67,8 @@ async function eachLimit<T>(items: readonly T[], limit: number, fn: (x: T) => Pr
 export async function gatherStatementInput(o: GatherOptions): Promise<GatherResult> {
   const c = o.client;
   const budget = new Budget(o.requestBudget);
-  const { hops, hubMin, fundingWindowDays, facilitatorFeePayers } = o.params;
+  const { hops, hubMin, fundingWindowDays } = o.params;
+  const facilitatorFeePayers = facilitatorsAt(o.params.facilitatorFeePayers, o.asOf);
   const concurrency = o.concurrency ?? 8;
   const subject = checkAccount(o.subject);
   const perimeter: PerimeterInput[] = o.perimeter ?? [{ account: subject, source: "subject" }];
@@ -206,7 +208,7 @@ export async function gatherStatementInput(o: GatherOptions): Promise<GatherResu
     perimeter,
     transactions,
     facts,
-    params: o.params,
+    params: { ...o.params, facilitatorFeePayers },
   };
   if (skipped.length > 0) {
     const reasons = [

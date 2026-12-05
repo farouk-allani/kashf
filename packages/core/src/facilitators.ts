@@ -26,8 +26,9 @@ export const FacilitatorEntry = z.string().transform((value, ctx) => {
   }
 });
 
+/** Throws on an entry that is not `0.0.x` or `0.0.x@<since>`. */
 function split(entry: string): { account: string; since: string | undefined } {
-  const [account = "", since] = entry.split("@");
+  const [account = "", since] = FacilitatorEntry.parse(entry).split("@");
   return { account, since };
 }
 

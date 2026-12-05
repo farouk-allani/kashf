@@ -39,6 +39,11 @@ describe("facilitatorsAt", () => {
     expect(facilitatorsAt(list, "1.000000000")).toEqual(["0.0.7001", "0.0.7002"]);
   });
 
+  it("reads an ISO `since` as written in .env, and throws on an unreadable entry", () => {
+    expect(facilitatorsAt(["0.0.7002@2026-12-05T18:00:00Z"], SINCE)).toEqual(["0.0.7002"]);
+    expect(() => facilitatorsAt(["0.0.7002@soon"], SINCE)).toThrow(/soon/);
+  });
+
   it("is the plain list unchanged when no entry has a date", () => {
     expect(facilitatorsAt(["0.0.7002", "0.0.7001"], "1.000000000")).toEqual([
       "0.0.7001",
