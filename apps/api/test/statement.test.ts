@@ -8,7 +8,8 @@ import { inspectHederaTransaction } from "@x402/hedera";
 import { createApp } from "../src/app.ts";
 import { AttestationIndex } from "../src/attestations.ts";
 import { Quoter } from "../src/quote.ts";
-import type { AttestPublisher } from "../src/routes/statement.ts";
+import type { Entity } from "@kashf/ens";
+import type { AttestPublisher, EntityRouteOptions } from "../src/routes/statement.ts";
 import { StandInFacilitator, payingFetch, resourceServer } from "./facilitator.ts";
 import { FEE_PAYER } from "./hedera-tx.ts";
 import { serve } from "./serve.ts";
@@ -22,6 +23,8 @@ const CUSTOMER = "0.0.6100"; // no link to the subject
 const CUSTOMER_CREATOR = "0.0.6200";
 const CHILD = "0.0.5002"; // created by the subject: related
 const STRANGER = "0.0.6300";
+const TREASURY = "0.0.5003"; // declared on the entity's ENS name, created by the subject's creator
+const ENTITY = "demo-entity.example.eth";
 const PARAMS = { hops: 3, hubMin: 25, fundingWindowDays: 7, facilitatorFeePayers: [FEE_PAYER] };
 
 function world(): Mirror {
@@ -69,9 +72,26 @@ const EXAMPLE = {
 } as const;
 
 async function setup(
-  o: { publish?: AttestPublisher; example?: typeof EXAMPLE; busy?: boolean } = {},
+  o: {
+    publish?: AttestPublisher;
+    example?: typeof EXAMPLE;
+    busy?: boolean;
+    entities?: EntityRouteOptions;
+  } = {},
 ) {
   const m = world();
+  if (o.entities) {
+    // The entity's treasury moves HBAR to the subject: one entity, so the line is internal.
+    m.world.account(TREASURY, { creator: CREATOR, at: T0 - 75_000 });
+    m.world.tx({
+      payer: TREASURY,
+      at: T0 + 300,
+      hbar: [
+        [TREASURY, -500],
+        [SUBJECT, 500],
+      ],
+    });
+  }
   // 120 more transactions in the period: the price goes past the base (0.10 + 1 × 0.02).
   for (let i = 0; o.busy && i < 120; i++) {
     m.world.tx({
@@ -115,6 +135,7 @@ async function setup(
       params: PARAMS,
       requestBudget: 400,
       ...(o.example ? { example: o.example } : {}),
+      ...(o.entities ? { entities: o.entities } : {}),
       webUrl: "https://kashf.test",
       log: (l) => logs.push(l),
       now: () => NOW_MS,
@@ -384,7 +405,7 @@ describe("POST /v1/statement", () => {
   });
 
   it.each([
-    ["an ENS entity (not yet supported)", { ens: "demo-entity.eth" }, 501, "not_supported"],
+    ["an ENS entity where entities are off", { ens: ENTITY }, 501, "not_supported"],
     ["the other network", { network: "mainnet" }, 400, "wrong_network"],
     ["an unknown account", { account: "0.0.5999" }, 404, "not_found"],
     ["a body without an account", { account: undefined }, 400, "bad_request"],
@@ -394,6 +415,136 @@ describe("POST /v1/statement", () => {
     const r = await post(payingFetch(SUBJECT), body);
     expect(r.status).toBe(status);
     expect(ErrorBody.parse(await r.json()).error).toBe(code);
+    expect(f.verified).toHaveLength(0);
+  });
+});
+
+describe("POST /v1/statement with `ens` (T3.1, ENSIP-28)", () => {
+  type Consent = { verified: boolean; reason: Entity["accounts"][number]["reason"] };
+  const OK: Consent = { verified: true, reason: "verified" };
+  const entity = (treasury: Consent = OK): Entity => ({
+    name: ENTITY,
+    resolver: `0x${"aa".repeat(20)}`,
+    accounts: [
+      { chainId: 296, evm: `0x${"01".repeat(20)}`, hederaId: SUBJECT, ...OK },
+      { chainId: 296, evm: `0x${"02".repeat(20)}`, hederaId: TREASURY, ...treasury },
+    ],
+    kashfGrant: true,
+    kashfRecord: null,
+  });
+  const resolving = (...answers: Entity[]) => {
+    let i = 0;
+    return {
+      resolve: () => Promise.resolve(answers[Math.min(i++, answers.length - 1)] as Entity),
+    };
+  };
+
+  it("consolidates the declared accounts: their transfer is internal, the ATTEST names the entity", async () => {
+    const { client, f, published, post } = await setup({ entities: resolving(entity()) });
+    const r = await post(payingFetch(SUBJECT), { ens: ENTITY });
+    expect(r.status).toBe(200);
+    const body = StatementResponse.parse(await r.json());
+    const s = body.statement;
+    expect(s.subject).toBe(SUBJECT);
+    expect(s.entity).toBe(ENTITY);
+    expect(s.perimeter).toEqual([
+      { account: SUBJECT, source: "subject" },
+      { account: TREASURY, source: "ensip28" },
+    ]);
+    const column = (cp: string) => s.lines.find((l) => l.counterparty === cp)?.column;
+    expect(column(TREASURY)).toBe("internal");
+    expect(column(CHILD)).toBe("related");
+    expect(column(CUSTOMER)).toBe("external");
+    expect(s.totals[USDC]).toMatchObject({ external: "250000", related: "100000" });
+    expect(f.settled).toHaveLength(1);
+    expect(published).toHaveLength(1);
+    expect(published[0]).toMatchObject({ subject: SUBJECT, entity: ENTITY, hash: body.hash });
+
+    // Rebuilt from the same public facts and the same perimeter: same hash.
+    const { input } = await gatherStatementInput({
+      client,
+      hubCache: new HubCache(),
+      subject: SUBJECT,
+      network: "testnet",
+      period: s.period,
+      asOf: s.asOf,
+      params: PARAMS,
+      requestBudget: 400,
+      entity: ENTITY,
+      perimeter: s.perimeter,
+    });
+    expect(statementHash(buildStatement(input))).toBe(body.hash);
+  });
+
+  it("refuses a payer whose consent is forged, before any payment is asked for", async () => {
+    const forged = entity({ verified: false, reason: "signature mismatch" });
+    const { f, published, post } = await setup({ entities: resolving(forged) });
+    const r = await post(payingFetch(TREASURY), { account: TREASURY, ens: ENTITY });
+    expect(r.status).toBe(403);
+    const e = ErrorBody.parse(await r.json());
+    expect(e.error).toBe("consent_missing");
+    expect(e.message).toContain("signature mismatch");
+    expect(e.message).toContain("Nothing was charged.");
+    expect(f.verified).toHaveLength(0);
+    expect(published).toHaveLength(0);
+  });
+
+  it("leaves an account with a forged consent out of the perimeter", async () => {
+    const forged = entity({ verified: false, reason: "signature mismatch" });
+    const { post } = await setup({ entities: resolving(forged) });
+    const body = StatementResponse.parse(
+      await (await post(payingFetch(SUBJECT), { ens: ENTITY })).json(),
+    );
+    expect(body.statement.perimeter).toEqual([{ account: SUBJECT, source: "subject" }]);
+    expect(body.statement.lines.find((l) => l.counterparty === TREASURY)?.column).not.toBe(
+      "internal",
+    );
+  });
+
+  it("refuses an account the name does not list", async () => {
+    const { f, post } = await setup({ entities: resolving(entity()) });
+    const r = await post(payingFetch(STRANGER), { account: STRANGER, ens: ENTITY });
+    expect(r.status).toBe(403);
+    expect(ErrorBody.parse(await r.json()).message).toContain("it is not listed there");
+    expect(f.verified).toHaveLength(0);
+  });
+
+  it("refuses before settle when the consent is gone by the time the payment is verified", async () => {
+    const seen: { verified: unknown[] } = { verified: [] };
+    const withdrawn = entity({ verified: false, reason: "expired" });
+    const { f, published, post } = await setup({
+      entities: {
+        resolve: () => Promise.resolve(seen.verified.length ? withdrawn : entity()),
+      },
+    });
+    seen.verified = f.verified;
+    const r = await post(payingFetch(TREASURY), { account: TREASURY, ens: ENTITY });
+    expect(r.status).toBe(403);
+    expect(ErrorBody.parse(await r.json()).message).toContain("expired");
+    expect(f.verified).toHaveLength(1);
+    expect(f.settled).toHaveLength(0);
+    expect(published).toHaveLength(0);
+  });
+
+  it("is a new statement even right after the account's own paid statement (no paid retry)", async () => {
+    const { f, published, post } = await setup({ entities: resolving(entity()) });
+    await post(payingFetch(SUBJECT));
+    const r = await post(payingFetch(SUBJECT), { ens: ENTITY });
+    expect(r.headers.get("kashf-already-paid")).toBeNull();
+    expect(StatementResponse.parse(await r.json()).statement.entity).toBe(ENTITY);
+    expect(f.settled).toHaveLength(2);
+    expect(published.map((a) => a.entity)).toEqual([undefined, ENTITY]);
+  });
+
+  it("answers 503 when the name cannot be read, and 400 for a name that is not one", async () => {
+    const down = { resolve: () => Promise.reject(new Error("rpc down")) };
+    const { f, logs, post } = await setup({ entities: down });
+    const r = await post(payingFetch(SUBJECT), { ens: ENTITY });
+    expect(r.status).toBe(503);
+    expect(ErrorBody.parse(await r.json()).error).toBe("upstream_unavailable");
+    expect(logs.some((l) => l.includes("rpc down"))).toBe(true);
+    const bad = await post(payingFetch(SUBJECT), { ens: "not a name!" });
+    expect(bad.status).toBe(400);
     expect(f.verified).toHaveLength(0);
   });
 });

@@ -6,6 +6,9 @@
 // statement it attests is rebuilt and returned, and the new payment is never settled.
 // An empty `{}` body is how a marketplace asks for the price (h402, T2.15): when an example input is
 // set, `{}` is quoted as that input, so the price its test buyer signs is the price of the test buy.
+// With `ens` (T3.1, ADR-009): the payer must be an account the name lists under ENSIP-28 with valid
+// consent, checked before the 402 and again before settle; the statement consolidates every such
+// account (transfers between them are internal), and its ATTEST names the entity.
 import { buildStatement, statementHash } from "@kashf/books";
 import {
   SdkTxId,
@@ -18,6 +21,7 @@ import {
   type Network,
   type Statement,
 } from "@kashf/core";
+import { consentFor, ensName, perimeterOf, type Entity } from "@kashf/ens";
 import { gatherStatementInput, type HubCache, type MirrorClient } from "@kashf/mirror";
 import { mirrorTimer } from "../timing.ts";
 import { x402HTTPResourceServer, type x402ResourceServer } from "@x402/core/server";
@@ -36,6 +40,12 @@ import { findPaidRetry } from "../retry.ts";
 
 /** Publishes one ATTEST; resolves with the HCS submit transaction's ID (SDK form). */
 export type AttestPublisher = (attest: Attest) => Promise<{ txId: string }>;
+
+/** ENS entity statements (T3.1); absent, `ens` is refused with 501. */
+export type EntityRouteOptions = {
+  /** The entity a name declares on this network's Hedera chain (cached by the caller). */
+  resolve: (name: string) => Promise<Entity>;
+};
 
 export type StatementRouteOptions = {
   quoter: Quoter;
@@ -62,17 +72,29 @@ export type StatementRouteOptions = {
   attestations: AttestationIndex;
   /** The public page (WEB_PUBLIC_URL). */
   webUrl: string;
+  entities?: EntityRouteOptions;
   log: (line: string) => void;
   now?: () => number;
 };
 
-type Ready = { statement: Statement; hash: string; payTx: string };
+type Ready = { statement: Statement; hash: string; payTx: string; entity?: Entity };
 
 const ROUTE = "POST /v1/statement";
 const NETWORK = { mainnet: "hedera:mainnet", testnet: "hedera:testnet" } as const;
 
 function refusal(status: number, code: Refusal["code"], message: string): { refuse: Refusal } {
   return { refuse: { status, code, message } };
+}
+
+/** Why the account cannot pay for the entity's statement, or undefined when it can (ADR-005). */
+function consentRefusal(entity: Entity, account: string): string | undefined {
+  const c = consentFor(entity, account);
+  if (c.ok) return undefined;
+  const why = c.reason === "not listed" ? "it is not listed there" : `its consent: ${c.reason}`;
+  return (
+    `${account} is not an account ${entity.name} lists with valid consent under ENSIP-28 (${why}). ` +
+    `An entity's statement is paid for by one of its own declared accounts. Nothing was charged.`
+  );
 }
 
 /** `{}`: a JSON object with no field at all. */
@@ -131,8 +153,17 @@ export function statementRoutes(router: Router, o: StatementRouteOptions): void 
     };
   };
 
+  /** The entity's declared accounts for an `ens` request; undefined for an account alone. */
+  const perimeterFor = async (ask: StatementRequest): Promise<string[] | undefined> =>
+    ask.ens !== undefined && o.entities
+      ? perimeterOf(await o.entities.resolve(ask.ens))
+      : undefined;
+  const quoteFor = async (ask: StatementRequest) => {
+    const accounts = await perimeterFor(ask);
+    return o.quoter.quote({ ...ask, ...(accounts ? { accounts } : {}) });
+  };
   const quoteOf = async (body: unknown): Promise<Quote> => {
-    const q = await o.quoter.quote(StatementRequest.parse(requestOf(body)));
+    const q = await quoteFor(StatementRequest.parse(requestOf(body)));
     if ("refused" in q) throw new Error(q.message);
     return q;
   };
@@ -188,12 +219,12 @@ export function statementRoutes(router: Router, o: StatementRouteOptions): void 
     const run = async () => {
       const r = StatementRequest.safeParse(requestOf(req.body));
       if (!r.success) return sendError(res, 400, "bad_request", firstIssue(r.error.issues));
-      if (r.data.ens !== undefined) {
+      if (r.data.ens !== undefined && !o.entities) {
         return sendError(
           res,
           501,
           "not_supported",
-          "Statements for an ENS entity are not available yet. Ask for your own account without `ens`: " +
+          "This Kashf does not take ENS entity statements. Ask for your own account without `ens`: " +
             "the payment must come from that account.",
         );
       }
@@ -205,6 +236,27 @@ export function statementRoutes(router: Router, o: StatementRouteOptions): void 
           `This Kashf serves Hedera ${o.network}. Ask with network=${o.network}.`,
         );
       }
+      if (r.data.ens !== undefined && o.entities) {
+        try {
+          ensName(r.data.ens);
+        } catch {
+          return sendError(res, 400, "bad_request", `"${r.data.ens}" is not a valid ENS name.`);
+        }
+        let entity: Entity;
+        try {
+          entity = await o.entities.resolve(r.data.ens);
+        } catch (err) {
+          o.log(`ENS read failed for ${r.data.ens}: ${(err as Error).message}`);
+          return sendError(
+            res,
+            503,
+            "upstream_unavailable",
+            "The ENS name could not be read just now. Try again in a minute; nothing was charged.",
+          );
+        }
+        const refused = consentRefusal(entity, r.data.account);
+        if (refused) return sendError(res, 403, "consent_missing", refused);
+      }
       if (o.quoter.policy().state === "WindDown") {
         return sendError(
           res,
@@ -213,7 +265,7 @@ export function statementRoutes(router: Router, o: StatementRouteOptions): void 
           "Kashf is winding down and takes no new paid work.",
         );
       }
-      const q = await o.quoter.quote(r.data);
+      const q = await quoteFor(r.data);
       if ("refused" in q) {
         return q.refused === "unknown_account"
           ? sendError(res, 404, "not_found", q.message)
@@ -246,19 +298,29 @@ export function statementRoutes(router: Router, o: StatementRouteOptions): void 
             "Nothing was charged.",
         );
       }
-      await o.attestations.refresh({ force: true });
-      const prior = findPaidRetry(o.attestations.forAccount(ask.account), {
-        ask,
-        payer: facts.payer,
-        nowMs: now(),
-      });
-      const answer = prior && (await replay(prior));
-      if (answer) {
-        o.log(`paid retry: answered with ATTEST #${prior.sequence}; ${facts.payTx} not settled`);
-        return { answer };
+      // The entity is read again: a consent withdrawn since the 402 is refused before settle.
+      const entity =
+        ask.ens !== undefined && o.entities ? await o.entities.resolve(ask.ens) : undefined;
+      if (entity) {
+        const refused = consentRefusal(entity, ask.account);
+        if (refused) return refusal(403, "consent_missing", refused);
+      } else {
+        // ADR-028 covers an account's own statements only: an entity request is always a new one.
+        await o.attestations.refresh({ force: true });
+        const prior = findPaidRetry(o.attestations.forAccount(ask.account), {
+          ask,
+          payer: facts.payer,
+          nowMs: now(),
+        });
+        const answer = prior && (await replay(prior));
+        if (answer) {
+          o.log(`paid retry: answered with ATTEST #${prior.sequence}; ${facts.payTx} not settled`);
+          return { answer };
+        }
       }
       const q = await quoteOf(req.body);
       const took = mirrorTimer(o.client);
+      const declared = entity ? perimeterOf(entity).filter((a) => a !== ask.account) : [];
       const { input } = await gatherStatementInput({
         client: o.client,
         hubCache: o.hubCache,
@@ -268,10 +330,26 @@ export function statementRoutes(router: Router, o: StatementRouteOptions): void 
         asOf: q.period.to,
         params: o.params,
         requestBudget: o.requestBudget,
+        ...(entity
+          ? {
+              entity: entity.name,
+              perimeter: [
+                { account: ask.account, source: "subject" as const },
+                ...declared.map((account) => ({ account, source: "ensip28" as const })),
+              ],
+            }
+          : {}),
       });
       o.log(`statement facts gathered: ${took()}`);
       const statement = buildStatement(input);
-      return { ready: { statement, hash: statementHash(statement), payTx: facts.payTx } };
+      return {
+        ready: {
+          statement,
+          hash: statementHash(statement),
+          payTx: facts.payTx,
+          ...(entity ? { entity } : {}),
+        },
+      };
     },
     deliver: async (ready, settlement) => {
       // The settled transaction is the one the buyer signed; prefer the facilitator's own word.

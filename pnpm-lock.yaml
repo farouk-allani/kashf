@@ -220,6 +220,9 @@ importers:
       '@kashf/core':
         specifier: workspace:*
         version: link:../../packages/core
+      '@kashf/ens':
+        specifier: workspace:*
+        version: link:../../packages/ens
       '@kashf/hcs':
         specifier: workspace:*
         version: link:../../packages/hcs
