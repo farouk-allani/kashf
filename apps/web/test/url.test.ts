@@ -1,6 +1,12 @@
 import { QuoteQuery } from "@kashf/core";
 import { describe, expect, it } from "vitest";
-import { QUOTE_WINDOW_DAYS, quoteUrl } from "../src/lib/url.ts";
+import {
+  QUOTE_WINDOW_DAYS,
+  parseTarget,
+  quoteUrl,
+  readPageState,
+  writePageState,
+} from "../src/lib/url.ts";
 
 // Placeholder account in the shard.realm.num form; not a real account.
 const account = ["0", "0", "4242"].join(".");
@@ -29,5 +35,25 @@ describe("quoteUrl", () => {
     expect(quoteUrl("https://api.example", account, "testnet", late)).toBe(
       quoteUrl("https://api.example", account, "testnet", now),
     );
+  });
+});
+
+describe("page state", () => {
+  it("takes an account ID or an ENS name from the check box", () => {
+    expect(parseTarget(` ${account} `)).toEqual({ account });
+    expect(parseTarget(" Example-Entity.ETH ")).toEqual({ name: "example-entity.eth" });
+    expect(parseTarget("not an agent")).toBeNull();
+  });
+
+  it("links a name, which wins over an account", () => {
+    const s = readPageState(`?net=testnet&name=Example-Entity.eth&account=${account}`);
+    expect(s).toEqual({ network: "testnet", account: null, name: "example-entity.eth" });
+    expect(writePageState(s, "mainnet")).toBe("?net=testnet&name=example-entity.eth");
+  });
+
+  it("still reads the API's account link", () => {
+    const s = readPageState(`?net=testnet&account=${account}`);
+    expect(s).toEqual({ network: "testnet", account, name: null });
+    expect(writePageState(s, "testnet")).toBe(`?account=${account}`);
   });
 });

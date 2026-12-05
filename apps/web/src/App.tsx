@@ -23,9 +23,12 @@ function usePageState(config: WebConfig) {
       window.history.replaceState(null, "", `${window.location.pathname}${search}`);
     }
   }, [state, network, config.defaultNetwork]);
-  const setNetwork = useCallback((n: Network) => setState({ network: n, account: null }), []);
+  const setNetwork = useCallback(
+    (n: Network) => setState({ network: n, account: null, name: null }),
+    [],
+  );
   const setAccount = useCallback(
-    (account: string | null) => setState((s) => ({ ...s, account })),
+    (account: string | null) => setState((s) => ({ ...s, account, name: null })),
     [],
   );
   return { network, account: state.account, setNetwork, setAccount };
