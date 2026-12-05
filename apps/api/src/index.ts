@@ -5,7 +5,7 @@ import { HTTPFacilitatorClient, x402ResourceServer } from "@x402/core/server";
 import { ExactHederaScheme } from "@x402/hedera/exact/server";
 import { hashscanAccount, hashscanTopic } from "@kashf/core";
 import { ConfigError, loadConfigOrExit } from "@kashf/core/config";
-import { DailyCap, sdkSubmitter } from "@kashf/hcs";
+import { TopicCap, kashfMessagesOn, sdkSubmitter } from "@kashf/hcs";
 import { HubCache, MirrorClient, cacheTtl } from "@kashf/mirror";
 import { createApp } from "./app.ts";
 import { AttestationIndex } from "./attestations.ts";
@@ -68,6 +68,22 @@ const index = new AttestationIndex({
   kashfAccount: signer.accountId,
 });
 const log = (line: string) => console.error(`[api] ${line}`);
+// ADR-007: the daily HCS cap counts Kashf's messages on both topics (ATTEST here, ENTRY and DAILY
+// from the worker), read back now and again before slots, so a restart never resets it (T2.10).
+const cap = new TopicCap({
+  max: service.envelope.maxHcsMessagesPerDay,
+  count: kashfMessagesOn(client, {
+    topics: [signer.attestTopic, signer.ledgerTopic],
+    kashfAccount: signer.accountId,
+  }),
+});
+try {
+  await cap.read();
+} catch (err) {
+  log(
+    `could not read today's HCS count back (${(err as Error).message}); the first ATTEST retries`,
+  );
+}
 
 const app = createApp({
   trustProxy: env.trustProxy,
@@ -88,7 +104,7 @@ const app = createApp({
     requestBudget: cfg.mirror.requestBudget,
     publish: attestPublisher({
       topicId: signer.attestTopic,
-      cap: new DailyCap(service.envelope.maxHcsMessagesPerDay),
+      cap,
       submit: submitter.submit,
     }),
     webUrl: env.webPublicUrl,
@@ -101,7 +117,8 @@ const server = app.listen(service.api.port, () => {
   console.log(`  paid to ${hashscanAccount(cfg.network, signer.accountId)} (${cfg.network})`);
   console.log(`  ATTEST on ${hashscanTopic(cfg.network, signer.attestTopic)} (${cfg.network})`);
   console.log(
-    `  HCS cap ${service.envelope.maxHcsMessagesPerDay}/day · ${service.api.rateLimitPerIpPerHour} requests/hour per IP`,
+    `  HCS cap ${service.envelope.maxHcsMessagesPerDay}/day (${cap.remaining()} left today, read back from both topics) · ` +
+      `${service.api.rateLimitPerIpPerHour} requests/hour per IP`,
   );
 });
 const stop = () => {
