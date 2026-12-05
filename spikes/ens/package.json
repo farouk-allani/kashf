@@ -6,7 +6,8 @@
   "type": "module",
   "scripts": {
     "typecheck": "tsc",
-    "status": "node --env-file=../../.env src/status.ts"
+    "status": "node --env-file=../../.env src/status.ts",
+    "resolvers": "node --env-file=../../.env src/resolvers.ts"
   },
   "dependencies": {
     "@hiero-ledger/sdk": "2.90.1",
