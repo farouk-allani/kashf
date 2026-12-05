@@ -408,7 +408,7 @@ function Result({ v, net }: { v: Verification; net: NetworkConfig }) {
         </div>
       </div>
 
-      <dl className="grid gap-px border border-rule bg-rule sm:grid-cols-3">
+      <dl className="grid gap-px overflow-hidden rounded-2xl border border-rule bg-rule sm:grid-cols-3">
         <Figure label="External revenue">
           {Object.keys(a.ext).length === 0 ? (
             <span>0</span>

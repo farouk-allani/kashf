@@ -19,7 +19,7 @@ export function StudySection() {
         {s.sellers} sellers. Aggregate numbers only; no account is named.
       </p>
 
-      <div className="mt-12 grid gap-px border border-rule bg-rule lg:grid-cols-3">
+      <div className="mt-12 grid gap-px overflow-hidden rounded-2xl border border-rule bg-rule lg:grid-cols-3">
         <Stat
           value={
             <>
@@ -74,7 +74,7 @@ function Stat({ value, label, note }: { value: React.ReactNode; label: string; n
 function FamilyDiagram() {
   const node = "fill-ink stroke-[#5f5d58]";
   return (
-    <figure className="mt-14 border border-rule px-4 py-10 sm:px-10">
+    <figure className="mt-14 rounded-2xl border border-rule px-4 py-10 sm:px-10">
       <svg
         viewBox="0 0 960 300"
         className="mx-auto w-full max-w-4xl"
@@ -121,7 +121,7 @@ function FamilyDiagram() {
           <text x="230" y="22" textAnchor="middle" fill="#ecebe6" fontSize="12" letterSpacing="2">
             ONE FAMILY
           </text>
-          <rect x="160" y="44" width="140" height="44" rx="2" className={node} />
+          <rect x="160" y="44" width="140" height="44" rx="10" className={node} />
           <text x="230" y="71" textAnchor="middle" fill="#ecebe6">
             creator
           </text>
@@ -133,11 +133,11 @@ function FamilyDiagram() {
           <text x="328" y="132">
             created
           </text>
-          <rect x="40" y="180" width="140" height="44" rx="2" className={node} />
+          <rect x="40" y="180" width="140" height="44" rx="10" className={node} />
           <text x="110" y="207" textAnchor="middle" fill="#ecebe6">
             buyer
           </text>
-          <rect x="280" y="180" width="140" height="44" rx="2" className={node} />
+          <rect x="280" y="180" width="140" height="44" rx="10" className={node} />
           <text x="350" y="207" textAnchor="middle" fill="#ecebe6">
             seller
           </text>
@@ -168,7 +168,7 @@ function FamilyDiagram() {
             y="44"
             width="120"
             height="44"
-            rx="2"
+            rx="10"
             className={node}
             strokeDasharray="3 3"
           />
@@ -180,7 +180,7 @@ function FamilyDiagram() {
             y="44"
             width="120"
             height="44"
-            rx="2"
+            rx="10"
             className={node}
             strokeDasharray="3 3"
           />
@@ -189,11 +189,11 @@ function FamilyDiagram() {
           </text>
           <line x1="620" y1="88" x2="610" y2="178" stroke="#5f5d58" markerEnd="url(#arrow)" />
           <line x1="840" y1="88" x2="850" y2="178" stroke="#5f5d58" markerEnd="url(#arrow)" />
-          <rect x="540" y="180" width="140" height="44" rx="2" className={node} />
+          <rect x="540" y="180" width="140" height="44" rx="10" className={node} />
           <text x="610" y="207" textAnchor="middle" fill="#ecebe6">
             buyer
           </text>
-          <rect x="780" y="180" width="140" height="44" rx="2" className={node} />
+          <rect x="780" y="180" width="140" height="44" rx="10" className={node} />
           <text x="850" y="207" textAnchor="middle" fill="#ecebe6">
             seller
           </text>
@@ -258,7 +258,7 @@ function Code({ title, code }: { title: string; code: string }) {
   return (
     <div>
       <p className="text-[0.85rem] text-paper/90">{title}</p>
-      <pre className="mt-2 overflow-x-auto border border-rule bg-ink-2 px-5 py-4 font-mono text-[0.8rem] leading-relaxed text-paper">
+      <pre className="mt-2 overflow-x-auto rounded-xl border border-rule bg-ink-2 px-5 py-4 font-mono text-[0.8rem] leading-relaxed text-paper">
         <code>{code}</code>
       </pre>
     </div>

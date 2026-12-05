@@ -100,12 +100,12 @@ export function ExtLink({
 }
 
 export function Skeleton({ className = "" }: { className?: string }) {
-  return <span className={`block animate-pulse rounded-sm bg-ink-3 ${className}`} aria-hidden />;
+  return <span className={`block animate-pulse rounded-lg bg-ink-3 ${className}`} aria-hidden />;
 }
 
 export function Notice({ title, children }: { title: string; children?: ReactNode }) {
   return (
-    <div className="border-l-2 border-copper-dim bg-ink-2 px-5 py-4">
+    <div className="rounded-xl bg-ink-2 px-5 py-4 shadow-[inset_3px_0_0_var(--color-copper-dim)]">
       <p className="font-medium">{title}</p>
       {children && <div className="mt-1 text-muted">{children}</div>}
     </div>

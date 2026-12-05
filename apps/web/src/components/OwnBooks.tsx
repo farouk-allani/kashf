@@ -218,7 +218,7 @@ function LedgerNote({ books, net }: { books: OwnBooks; net: NetworkConfig }) {
   const last = books.ledger.dailies.at(-1);
   const policy = books.ledger.policy;
   return (
-    <div className="mt-14 grid gap-px overflow-hidden border border-rule bg-rule md:grid-cols-3">
+    <div className="mt-14 grid gap-px overflow-hidden rounded-2xl border border-rule bg-rule md:grid-cols-3">
       <Fact label="ENTRY messages" value={String(books.ledger.entries)}>
         one per line of Kashf's books, on HCS
       </Fact>
