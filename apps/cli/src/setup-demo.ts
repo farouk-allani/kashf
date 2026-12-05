@@ -8,6 +8,7 @@
 //             back to DEMO_TREASURY (its fee is a cost)
 //   sales     x402 through the testnet facilitator, in HBAR, to a demo service DEMO_SELLER runs
 //             here for the duration of the script: DEMO_RELATED pays $0.05, DEMO_EXTERNAL $0.10
+//   statement DEMO_SELLER with DEMO_TREASURY declared: every column, each line with its reason
 // Keys go straight to .env and are never printed.
 //   pnpm --filter @kashf/cli setup:demo
 import {
@@ -18,7 +19,14 @@ import {
   PrivateKey,
   TransferTransaction,
 } from "@hiero-ledger/sdk";
-import { hashscanAccount, hashscanTx } from "@kashf/core";
+import { buildStatement, statementHash } from "@kashf/books";
+import {
+  PERIOD_END_MARGIN_SECONDS,
+  hashscanAccount,
+  hashscanTx,
+  isoToConsensus,
+} from "@kashf/core";
+import { HubCache, MirrorClient, gatherStatementInput } from "@kashf/mirror";
 import { x402Client } from "@x402/core/client";
 import { HTTPFacilitatorClient, x402ResourceServer } from "@x402/core/server";
 import { paymentMiddleware } from "@x402/express";
@@ -28,7 +36,14 @@ import { ExactHederaScheme as BuyerScheme } from "@x402/hedera/exact/client";
 import { ExactHederaScheme as SellerScheme } from "@x402/hedera/exact/server";
 import express from "express";
 import type { AddressInfo } from "node:net";
-import { DEMO_MEMO, type Flow, type MirrorTransfer, findFlow } from "./demo.ts";
+import {
+  DEMO_MEMO,
+  type Flow,
+  type MirrorTransfer,
+  columnsView,
+  findFlow,
+  missingColumns,
+} from "./demo.ts";
 import { need, optional, saveToEnv } from "./env.ts";
 
 // Testnet by construction (Client.forTestnet, the testnet mirror), whatever KASHF_NETWORK says.
@@ -249,3 +264,57 @@ if (todo.length) {
     service.close();
   }
 }
+
+// --- the statement ----------------------------------------------------------------------------
+// DEMO_SELLER's books from its creation to now, built by the same engine as every paid statement,
+// with DEMO_TREASURY declared beside it (T3.1 reads that declaration from the entity's ENS name).
+// Read-only. Every demo column must have a line, else the script fails.
+
+const info = await mirror<MirrorAccount>(`/api/v1/accounts/${seller.id}`);
+if (!info) throw new Error("DEMO_SELLER is not on the mirror node");
+const to = isoToConsensus(new Date(Date.now() - PERIOD_END_MARGIN_SECONDS * 1000).toISOString());
+const { input, requests } = await gatherStatementInput({
+  client: new MirrorClient({ baseUrl: MIRROR, maxRps: Number(need("MIRROR_MAX_RPS")) }),
+  hubCache: new HubCache(),
+  subject: seller.id,
+  network: "testnet",
+  perimeter: [
+    { account: seller.id, source: "subject" },
+    { account: treasury.id, source: "ensip28" },
+  ],
+  period: { from: info.created_timestamp, to },
+  asOf: to,
+  params: {
+    hops: Number(need("LINEAGE_HOPS")),
+    hubMin: Number(need("HUB_MIN_CREATIONS")),
+    fundingWindowDays: Number(need("FUNDING_WINDOW_DAYS")),
+    facilitatorFeePayers: need("TESTNET_FACILITATOR_FEE_PAYERS")
+      .split(",")
+      .map((s) => s.trim()),
+  },
+  requestBudget: Number(need("MIRROR_REQUEST_BUDGET")),
+});
+const statement = buildStatement(input);
+const names = new Map<string, string>([
+  [seller.id, "DEMO_SELLER"],
+  [treasury.id, "DEMO_TREASURY"],
+  [related.id, "DEMO_RELATED"],
+  [external.id, "DEMO_EXTERNAL"],
+  [need("TESTNET_OPERATOR_ID"), "the owner (Farouk's testnet operator)"],
+  [secondPortal.id, "Farouk's second portal account"],
+]);
+console.log(
+  `\n[statement] DEMO_SELLER + DEMO_TREASURY (declared), ${statement.lines.length} lines, ` +
+    `${requests} mirror requests, hash ${statementHash(statement)}`,
+);
+const view = columnsView(statement, names);
+for (const v of view) {
+  if (!v.lines.length) continue;
+  console.log(`  ${v.column}`);
+  for (const l of v.lines) console.log(`    ${l.text}${l.why ? ` · ${l.why}` : ""}`);
+}
+const missing = missingColumns(view);
+if (missing.length) {
+  console.log(`\n✗ no line yet in: ${missing.join(", ")}`);
+  process.exitCode = 1;
+} else console.log("\n✓ every demo column has a line: external, related, internal, owner, cost");
