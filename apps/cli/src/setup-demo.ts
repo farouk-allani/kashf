@@ -6,6 +6,8 @@
 //             DEMO_EXTERNAL created by Farouk's second portal account (a different creator)
 //   flows     DEMO_TREASURY → DEMO_SELLER (internal once both are declared), DEMO_SELLER sweeps
 //             back to DEMO_TREASURY (its fee is a cost)
+//   sales     x402 through the testnet facilitator, in HBAR, to a demo service DEMO_SELLER runs
+//             here for the duration of the script: DEMO_RELATED pays $0.05, DEMO_EXTERNAL $0.10
 // Keys go straight to .env and are never printed.
 //   pnpm --filter @kashf/cli setup:demo
 import {
@@ -17,6 +19,15 @@ import {
   TransferTransaction,
 } from "@hiero-ledger/sdk";
 import { hashscanAccount, hashscanTx } from "@kashf/core";
+import { x402Client } from "@x402/core/client";
+import { HTTPFacilitatorClient, x402ResourceServer } from "@x402/core/server";
+import { paymentMiddleware } from "@x402/express";
+import { wrapFetchWithPayment } from "@x402/fetch";
+import { HBAR_ASSET_ID, createClientHederaSigner } from "@x402/hedera";
+import { ExactHederaScheme as BuyerScheme } from "@x402/hedera/exact/client";
+import { ExactHederaScheme as SellerScheme } from "@x402/hedera/exact/server";
+import express from "express";
+import type { AddressInfo } from "node:net";
 import { DEMO_MEMO, type Flow, type MirrorTransfer, findFlow } from "./demo.ts";
 import { need, optional, saveToEnv } from "./env.ts";
 
@@ -133,8 +144,108 @@ const treasury = party("DEMO_TREASURY");
 const secondPortal = party("TESTNET_SECOND_PORTAL");
 console.log(`[DEMO_SELLER] ${hashscanAccount("testnet", seller.id)}`);
 console.log(`[DEMO_TREASURY] ${hashscanAccount("testnet", treasury.id)}`);
-await ensureAccount("DEMO_RELATED", treasury, 2);
-await ensureAccount("DEMO_EXTERNAL", secondPortal, 3);
+const related = await ensureAccount("DEMO_RELATED", treasury, 2);
+const external = await ensureAccount("DEMO_EXTERNAL", secondPortal, 3);
 
 await ensureTransfer("internal transfer", treasury, seller, 100_000_000);
 await ensureTransfer("sweep to treasury", seller, treasury, 20_000_000);
+
+// --- x402 sales -------------------------------------------------------------------------------
+
+const NETWORK = "hedera:testnet";
+const ROUTE = "/demo/service";
+const MAX_USD = 0.25;
+const feePayer = need("TESTNET_FACILITATOR_FEE_PAYERS").split(",")[0]?.trim() ?? "";
+
+/** USD → tinybars at the network rate on the mirror node (ADR-016), rounded up. */
+async function tinybarsFor(usd: number): Promise<string> {
+  const rate = await mirror<{ current_rate: { cent_equivalent: number; hbar_equivalent: number } }>(
+    "/api/v1/network/exchangerate",
+  );
+  if (!rate) throw new Error("no exchange rate on the mirror node");
+  const usdPerHbar = rate.current_rate.cent_equivalent / rate.current_rate.hbar_equivalent / 100;
+  return String(Math.ceil((usd / usdPerHbar) * 1e8));
+}
+
+/** DEMO_SELLER's paid demo route on a free local port; the price (≤ $0.25) is in the body. */
+async function startDemoService(): Promise<{ url: string; close: () => void }> {
+  const server = new x402ResourceServer(
+    new HTTPFacilitatorClient({ url: need("TESTNET_FACILITATOR_URL") }),
+  ).register(NETWORK, new SellerScheme());
+  const app = express();
+  app.use(express.json());
+  app.use(
+    paymentMiddleware(
+      {
+        [`POST ${ROUTE}`]: {
+          description: `${DEMO_MEMO}: a labelled test sale`,
+          mimeType: "application/json",
+          accepts: [
+            {
+              scheme: "exact",
+              network: NETWORK,
+              payTo: seller.id,
+              price: async (ctx) => {
+                const body = ctx.adapter.getBody?.() as { usd?: number } | undefined;
+                const usd = Math.min(MAX_USD, Math.max(0.01, Number(body?.usd ?? 0.01)));
+                return { asset: HBAR_ASSET_ID, amount: await tinybarsFor(usd) };
+              },
+            },
+          ],
+        },
+      },
+      server,
+    ),
+  );
+  app.post(ROUTE, (_req, res) => {
+    res.json({ service: `${DEMO_MEMO}: a labelled test sale` });
+  });
+  const listener = app.listen(0);
+  await new Promise<void>((r) => listener.once("listening", () => r()));
+  const { port } = listener.address() as AddressInfo;
+  return { url: `http://127.0.0.1:${port}${ROUTE}`, close: () => listener.close() };
+}
+
+/**
+ * The buyer pays the demo service once in HBAR (opted in, capped at 3 HBAR a payment: testnet
+ * prices HBAR near $0.044 on Dec 5, 2026, so $0.10 is about 2.3 testnet HBAR).
+ */
+async function buy(url: string, buyer: Party, usd: number): Promise<void> {
+  const signer = createClientHederaSigner(buyer.id, buyer.key, { network: NETWORK });
+  const client = new x402Client().register(NETWORK, new BuyerScheme(signer)).setSpendControls({
+    allowedAssets: [{ network: NETWORK, asset: HBAR_ASSET_ID, maxAmountPerPayment: "300000000" }],
+  });
+  const res = await wrapFetchWithPayment(fetch, client)(url, {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({ usd }),
+  });
+  if (res.status !== 200) throw new Error(`${buyer.role}'s payment: HTTP ${res.status}`);
+}
+
+const sales: { buyer: Party; usd: number }[] = [
+  { buyer: related, usd: 0.05 },
+  { buyer: external, usd: 0.1 },
+];
+const todo: typeof sales = [];
+for (const sale of sales) {
+  const flow: Flow = { feePayer, from: sale.buyer.id, to: seller.id };
+  const seen = findFlow(await transfersOf(sale.buyer.id), flow);
+  if (seen) {
+    const at = hashscanTx("testnet", seen.transaction_id);
+    console.log(`[x402 sale] ${sale.buyer.role} → DEMO_SELLER already on the ledger: ${at}`);
+  } else todo.push(sale);
+}
+if (todo.length) {
+  const service = await startDemoService();
+  try {
+    for (const sale of todo) {
+      await buy(service.url, sale.buyer, sale.usd);
+      const done = await awaitFlow(sale.buyer.id, { feePayer, from: sale.buyer.id, to: seller.id });
+      console.log(`[x402 sale] ${sale.buyer.role} → DEMO_SELLER, $${sale.usd} in HBAR`);
+      console.log(`  ${hashscanTx("testnet", done.transaction_id)}`);
+    }
+  } finally {
+    service.close();
+  }
+}
