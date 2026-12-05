@@ -28,6 +28,53 @@ costs              4 lines       network fees, 2 HBAR to create the related acco
 
    Expect `partial: no` and `hash 5b2d3e4161485ac8b76f684afac01c8c35ab9ed1480557cadd3ac0a2403f0bec`.
 
+## The problem
+
+Agents earn money now, and much of what is reported as agent revenue is not revenue. Artemis estimated in Dec 2025 that about 48% of x402 transactions and 81% of x402 volume were gamed, mostly by self-dealing. Hedera mainnet shows the same pattern. Before the event (Dec 2, 2026), we read every x402 payment settled through the two documented Hedera facilitators, Blocky402 and Launa, from Jun 11 to Nov 27, 2026:
+
+- about **85 payments**, for about a dozen sellers;
+- on Blocky402, **45 of 49** payments with an identifiable buyer came from an account linked to the seller: created by it, created by the same non-hub account, or within 3 hops of creation;
+- every payment with no link found, ever, adds up to **about $2.62 USDC + 0.06 HBAR**, and 27 of those 31 payments are one buyer paying one seller.
+
+Most of the related payments were probably builders testing, which is normal. The problem is that a total that mixes them in looks like revenue. Anyone who rewards an agent's revenue has to separate them: a buyer, a directory, a lender, an incentive program or a hackathon judge. Doing that by hand is slow. And a ledger an agent writes about itself proves nothing, because the same agent wrote it.
+
+Hedera makes the check possible from public data. For free, the mirror node tells you who created every account (the payer of its creation transaction), which accounts share a public key, and every transfer.
+
+<!-- T3.3: the study re-run with `kashf study` across both facilitators, with the hackathon period (Dec 3 onward) shown separately, replaces the numbers above. -->
+
+## How it works
+
+```text
+customer agent (its own Hedera account S)
+  │ POST /v1/statement {account: S, from, to, network}
+  ▼
+api ── 402 PAYMENT-REQUIRED: price from the transaction count (mainnet USDC or HBAR, testnet USDC) ──► customer
+customer pays from S with its own x402 client ── PAYMENT-SIGNATURE ──► api ──► facilitator /verify
+api: the payer must be S (the payment is the consent)
+api: paid retry? an ATTEST for S, same request, < 10 min old → rebuild it, same hash → return it, never settle
+api ──► mirror node: S's transactions in the period + creators, hubs, keys, funding, round trips   (packages/mirror)
+api ──► buildStatement(facts) ──► statement + sha256 hash                                         (packages/books, pure)
+api ──► facilitator /settle ──► HCS kashf-attestations: ATTEST {subject, period, asOf, totals, hash, payTx}
+api ──► customer: statement, hash, links to the settlement, the ATTEST and the page
+daily: buildStatement(Kashf's own account) ──► HCS kashf-ledger: ENTRY per line, DAILY per day
+page / anyone ──► read the ATTEST ──► same facts from the mirror node ──► buildStatement ──► same hash? ✓ / list of differences
+```
+
+`packages/books` is pure: no network, no files, no clock, no randomness (lint rule and test). The API, the worker, the CLI and the page in the browser all call the same `buildStatement` on the same facts. That is why a statement can be rebuilt by anyone, and why the page can check a published hash with no server in between.
+
+## Signals and parameters
+
+| Signal             | How it is read (mirror node)                                                                                                  | Parameter                                                                   |
+| ------------------ | ----------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------- |
+| Declared perimeter | The payer is the subject itself (or, with ENS, an account the entity's name lists with signed consent) → internal, eliminated |                                                                             |
+| Creation lineage   | Creator = payer of the account's creation transaction; walk both sides up to 3 hops; stop at hubs                             | 3 hops; a hub created ≥ 25 accounts before `asOf`                           |
+| Shared public key  | `/api/v1/accounts?account.publickey=<key>`                                                                                    | current keys                                                                |
+| Funding            | The payer received value from the subject's perimeter or its creators before it paid                                          | 7 days before, one hop                                                      |
+| Round trip         | Value went back from the subject to the payer after it paid                                                                   | 7 days after, up to `asOf` (method `kashf-2`)                               |
+| Sale vs transfer   | A transaction paid by a known facilitator fee payer is an x402 sale; anything else is a transfer                              | mainnet: Blocky402, Launa; testnet: Blocky402, h402 (from Dec 5, 19:00 UTC) |
+
+Columns: a linked sale is a **related-party receipt**; a linked transfer from a creator is **owner capital**; a sale with no link found within 3 hops is **external revenue**; an unlinked plain transfer is an **other receipt**, never revenue. Outgoing value is a **cost**, or **drawings** when it goes back to a creator. Network fees are costs. **Distinct customers** groups external payers that are linked to each other, so 27 payments from one buyer make one customer. Each statement carries its method (`kashf-1`, `kashf-2` adds the round trip) and its parameters, and is rebuilt with the method it was published under.
+
 ## Results
 
 Measured on Dec 5, 2026. Every number below comes from a command or a public mirror-node read, and every line links to HashScan. Testnet is reported apart from mainnet and never added to it.
