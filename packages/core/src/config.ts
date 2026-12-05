@@ -3,6 +3,7 @@
 // one); nothing has a default in code. An invalid environment stops the process with one line per
 // problem, naming the variable and never echoing its value (a value may be a key).
 import { z } from "zod";
+import { FacilitatorEntry } from "./facilitators.ts";
 import { AccountId, Network } from "./ids.ts";
 import { HBAR_DECIMALS, USDC_DECIMALS, toSmallest } from "./units.ts";
 
@@ -37,6 +38,12 @@ const accountList = (allowEmpty: boolean) =>
     .pipe(
       z.array(AccountId).min(allowEmpty ? 0 : 1, "needs at least one account ID (comma-separated)"),
     );
+/** ADR-029: `0.0.x` or `0.0.x@<since>`, comma-separated, at least one. */
+const facilitatorList = z
+  .string()
+  .trim()
+  .transform((v) => (v ? v.split(",").map((s) => s.trim()) : []))
+  .pipe(z.array(FacilitatorEntry).min(1, "needs at least one account ID (comma-separated)"));
 const int = (min: number) =>
   text
     .regex(/^[0-9]+$/, "must be a whole number")
@@ -76,7 +83,7 @@ const networkSchema = (net: "mainnet" | "testnet") => {
     [`${P}_FACILITATOR_URL`]: url,
     [`${P}_USDC_TOKEN_ID`]: account,
     [net === "mainnet" ? "FACILITATOR_FEE_PAYERS" : "TESTNET_FACILITATOR_FEE_PAYERS"]:
-      accountList(false),
+      facilitatorList,
   });
 };
 
@@ -117,6 +124,7 @@ export type Config = {
   mirrorUrl: string;
   facilitatorUrl: string;
   usdcTokenId: string;
+  /** Fee-payer entries, `0.0.x` or `0.0.x@<consensus ts>` (ADR-029): resolve with facilitatorsAt. */
   facilitatorFeePayers: string[];
   mirror: { maxRps: number; requestBudget: number };
   books: { hops: number; hubMin: number; fundingWindowDays: number };

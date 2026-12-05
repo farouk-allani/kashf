@@ -53,6 +53,19 @@ function problems(env: Record<string, string | undefined>, options = {}): string
 }
 
 describe("loadConfig", () => {
+  it("reads dated facilitator entries (ADR-029): `since` kept as a consensus timestamp", () => {
+    const c = loadConfig({
+      ...validEnv(),
+      TESTNET_FACILITATOR_FEE_PAYERS: "0.0.7002@2026-12-05T18:00:00Z, 0.0.7001",
+    });
+    expect(c.facilitatorFeePayers).toEqual(["0.0.7001", "0.0.7002@1796493600.000000000"]);
+    expect(
+      problems({ ...validEnv(), TESTNET_FACILITATOR_FEE_PAYERS: "0.0.7001, 0.0.7002@soon" }),
+    ).toEqual([
+      'TESTNET_FACILITATOR_FEE_PAYERS: "soon" is not a date-time with a zone or a consensus timestamp',
+    ]);
+  });
+
   it("resolves the network's values, amounts in smallest units", () => {
     const c = loadConfig(validEnv(), { signer: true, service: true });
     expect(c.network).toBe("testnet");
