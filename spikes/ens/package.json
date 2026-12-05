@@ -1,0 +1,16 @@
+{
+  "name": "@kashf/spike-ens",
+  "version": "0.0.0",
+  "private": true,
+  "description": "T1.4 spike: Kashf's ENS names on Sepolia ENSv2 (own resolvers, ENSIP-26/28/31 records, the one-key kashf grant, read-back).",
+  "type": "module",
+  "scripts": {
+    "typecheck": "tsc",
+    "status": "node --env-file=../../.env src/status.ts"
+  },
+  "dependencies": {
+    "@hiero-ledger/sdk": "2.90.1",
+    "@kashf/ens": "workspace:*",
+    "viem": "2.58.8"
+  }
+}
