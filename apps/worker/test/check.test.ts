@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
-import type { Daily } from "@kashf/core";
-import { HubCache } from "@kashf/mirror";
+import { utcDayBounds, type Daily } from "@kashf/core";
+import { buildStatement, statementHash } from "@kashf/books";
+import { HubCache, gatherStatementInput } from "@kashf/mirror";
 import { Mirror, ts } from "../../api/test/stubs.ts";
 import { checkLedger, sumDailies } from "../src/check.ts";
 import { LedgerState } from "../src/ledger.ts";
@@ -103,7 +104,22 @@ describe("checkLedger", () => {
         params: PARAMS,
         requestBudget: 400,
       });
-    return { topic, check };
+    /** The day's hash under kashf-1, as a DAILY posted before kashf-2 carries it. */
+    const kashf1Hash = async (day: string) => {
+      const period = utcDayBounds(day);
+      const { input } = await gatherStatementInput({
+        client: mirror.client(),
+        hubCache: new HubCache(),
+        subject: KASHF,
+        network: "testnet",
+        period,
+        asOf: period.to,
+        params: PARAMS,
+        requestBudget: 400,
+      });
+      return statementHash(buildStatement({ ...input, method: "kashf-1" }));
+    };
+    return { topic, check, kashf1Hash };
   }
 
   it("rebuilds every DAILY to the same hash and totals, and their sum to one statement", async () => {
@@ -117,6 +133,23 @@ describe("checkLedger", () => {
     expect(r.entries).toBeGreaterThan(0);
     expect(r.sumEqual).toBe(true);
     expect(r.summed.HBAR?.own).toBe("300");
+  });
+
+  it("writes the method on new DAILYs and rebuilds one with no method as kashf-1 (ADR-027)", async () => {
+    const { topic, check, kashf1Hash } = await booked();
+    const last = topic.at(-1);
+    if (!last) throw new Error("no message");
+    const d = JSON.parse(last.text) as Daily;
+    expect(d.method).toBe("kashf-2");
+    const { method: _, ...old } = d;
+    last.text = JSON.stringify({ ...old, hash: await kashf1Hash(d.day) });
+    const r = await check();
+    expect(r.days.find((x) => x.day === d.day)).toMatchObject({
+      hashEqual: true,
+      totalsEqual: true,
+    });
+    last.text = JSON.stringify(old);
+    expect((await check()).days.find((x) => x.day === d.day)?.hashEqual).toBe(false);
   });
 
   it("notices a DAILY whose totals or hash do not match the books", async () => {

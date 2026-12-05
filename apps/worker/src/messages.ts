@@ -63,8 +63,8 @@ const isZero = (d: DailyTotals) => Object.values(d).every((v) => v === "0");
 
 /**
  * The DAILY for a one-day statement of Kashf's own account: its UTC day, its totals per asset
- * (assets with any non-zero amount; HBAR, USDC, then the rest, at most three), its customer count
- * and its hash.
+ * (assets with any non-zero amount; HBAR, USDC, then the rest, at most three), its customer count,
+ * its hash and the method that hash was built with (ADR-027).
  */
 export function dailyFor(statement: Statement, hash: string, usdcTokenId: string): Daily {
   const day = utcDay(statement.period.from);
@@ -85,5 +85,6 @@ export function dailyFor(statement: Statement, hash: string, usdcTokenId: string
     totals: Object.fromEntries(shown.map((a) => [a, all[a] as DailyTotals])),
     customers: statement.customers.length,
     hash,
+    method: statement.method,
   };
 }

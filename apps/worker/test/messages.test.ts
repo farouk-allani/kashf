@@ -65,6 +65,7 @@ describe("dailyFor", () => {
       },
       customers: 1,
       hash: HASH,
+      method: oneDay().method,
     });
     expect(() => encodeMessage(d)).not.toThrow();
   });

@@ -10,6 +10,7 @@ import {
   utcDayBounds,
   type Daily,
   type DailyTotals,
+  type Method,
   type Network,
 } from "@kashf/core";
 import {
@@ -72,7 +73,7 @@ export async function checkLedger(o: {
   const messages = mine.flatMap((m) => (m.decoded.ok ? [m.decoded.message] : []));
   const dailies = messages.filter((m): m is Daily => m.t === "DAILY");
 
-  const statementOf = async (period: { from: string; to: string }) => {
+  const statementOf = async (period: { from: string; to: string }, method?: Method) => {
     const { input } = await gatherStatementInput({
       client: o.client,
       hubCache: o.hubCache,
@@ -83,12 +84,13 @@ export async function checkLedger(o: {
       params: o.params,
       requestBudget: o.requestBudget,
     });
-    return buildStatement(input);
+    return buildStatement(method ? { ...input, method } : input);
   };
 
   const days: DayCheck[] = [];
   for (const daily of dailies) {
-    const s = await statementOf(utcDayBounds(daily.day));
+    // A DAILY with no method was posted before kashf-2 (ADR-027): rebuild it with kashf-1.
+    const s = await statementOf(utcDayBounds(daily.day), daily.method ?? "kashf-1");
     const hash = statementHash(s);
     const rebuilt = dailyFor(s, hash, o.usdcTokenId);
     days.push({
